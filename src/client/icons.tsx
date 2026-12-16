@@ -69,4 +69,19 @@ export const HANDLE_ICONS: Record<HandleShape, ReactNode> = {
       <path d="M2 5.5h14a7 7 0 0 1-14 0z" fill="currentColor" />
     </Svg>
   ),
+  arch: (
+    <Svg>
+      <path d="M2 12.5h14a7 7 0 0 0-14 0z" fill="currentColor" />
+    </Svg>
+  ),
+  trapezoid: (
+    <Svg>
+      <path d="M5.5 5.5h7l3.5 7H2z" fill="currentColor" stroke="currentColor" strokeLinejoin="round" />
+    </Svg>
+  ),
+  hexagon: (
+    <Svg>
+      <path d="M5 5.5h8L16 9l-3 3.5H5L2 9z" fill="currentColor" stroke="currentColor" strokeLinejoin="round" />
+    </Svg>
+  ),
 };

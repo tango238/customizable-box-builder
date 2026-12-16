@@ -35,6 +35,9 @@ const HANDLE_SHAPES: Option<HandleShape>[] = [
   { value: "roundedRect", label: "角丸", icon: HANDLE_ICONS.roundedRect },
   { value: "oval", label: "長円", icon: HANDLE_ICONS.oval },
   { value: "half", label: "半円", icon: HANDLE_ICONS.half },
+  { value: "arch", label: "アーチ", icon: HANDLE_ICONS.arch },
+  { value: "trapezoid", label: "台形", icon: HANDLE_ICONS.trapezoid },
+  { value: "hexagon", label: "六角形", icon: HANDLE_ICONS.hexagon },
 ];
 
 const HANDLE_FACES: Option<HandleFaces>[] = [

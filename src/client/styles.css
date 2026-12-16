@@ -278,7 +278,7 @@ input[aria-invalid="true"] {
 /* 図のある選択肢は、図の下に名前を置いて 1 行に収める。 */
 .segmented.with-icons {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
 }
 
 .with-icons .segment span {
@@ -286,8 +286,8 @@ input[aria-invalid="true"] {
   justify-content: center;
   gap: 2px;
   width: 100%;
-  padding: 6px 4px;
-  font-size: 13px;
+  padding: 6px 2px;
+  font-size: 12px;
 }
 
 .segment input,
