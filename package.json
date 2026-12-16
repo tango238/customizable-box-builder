@@ -9,9 +9,10 @@
   "scripts": {
     "dev": "vite dev",
     "build": "pnpm typecheck && vite build",
-    "preview": "vite preview",
+    "preview": "pnpm build && wrangler dev",
     "typecheck": "tsc -p tsconfig.client.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
+    "check:bambu": "node --import ./scripts/resolve-ts.ts scripts/check-bambu.ts",
     "deploy": "pnpm build && wrangler deploy"
   },
   "dependencies": {
@@ -22,7 +23,6 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.0.3",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.12",
