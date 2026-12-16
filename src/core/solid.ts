@@ -3,7 +3,18 @@ import type { Manifold, ManifoldToplevel, Mat4 } from "manifold-3d";
 import type { BoxMesh } from "./api";
 import { deriveLayout, type Layout, type Level } from "./layout";
 import type { BoxParams } from "./params";
-import { type Face, FACE_AXES, handleOutline, placePattern, roundedRect, segmentsPerQuarter, type Vec2, type Vec3 } from "./pattern";
+import {
+  type Face,
+  FACE_AXES,
+  type FacePattern,
+  handleOutline,
+  holePolygons,
+  placePattern,
+  roundedRect,
+  segmentsPerQuarter,
+  type Vec2,
+  type Vec3,
+} from "./pattern";
 
 /** 取手穴と柄の穴を壁の内面より奥まで切る量。仕切り板の端が穴の縁と線だけで接する形を避ける。 */
 const OVERCUT = 0.05;
@@ -34,10 +45,8 @@ export function buildBox(wasm: ManifoldToplevel, params: BoxParams): BoxMesh {
       for (const face of faces) cutters.push(own(prism(wasm, L, face, [handleOutline(h)])));
     }
     const placed = placePattern(L, params.pattern);
-    for (const [face, p] of Object.entries(placed) as [Face, NonNullable<(typeof placed)[Face]>][]) {
-      if (p.centers.length === 0) continue;
-      const polys = p.centers.flatMap(([cu, cv]) => p.motif.map((poly) => poly.map(([u, v]): Vec2 => [u + cu, v + cv])));
-      cutters.push(own(prism(wasm, L, face, polys)));
+    for (const [face, p] of Object.entries(placed) as [Face, FacePattern][]) {
+      if (p.holes.length > 0) cutters.push(own(prism(wasm, L, face, holePolygons(p))));
     }
     // 穴はまとめて 1 回で引く。
     const solid = cutters.length > 0 ? own(Manifold.difference([shell, ...cutters])) : shell;

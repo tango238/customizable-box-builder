@@ -75,13 +75,13 @@ export function validate(params: BoxParams): Issue[] {
   }
   if (usesPattern) {
     const placed = placePattern(layout, params.pattern);
-    const empty = SIDE_FACES.filter((f) => placed[f] && placed[f].centers.length === 0);
+    const empty = SIDE_FACES.filter((f) => placed[f] && placed[f].holes.length === 0);
     if (empty.length === SIDE_FACES.length) {
       add("warning", "pattern", "柄がどの面にも入りません。大きさか間隔を小さくしてください");
     } else if (empty.length > 0) {
       add("warning", "pattern", `柄が入らない面があります(${empty.map((f) => FACE_NAMES[f]).join("・")})`);
     }
-    if (placed.floor && placed.floor.centers.length === 0) {
+    if (placed.floor && placed.floor.holes.length === 0) {
       add("warning", "patternBottom", "底に穴が入りません。大きさか間隔を小さくしてください");
     }
   }

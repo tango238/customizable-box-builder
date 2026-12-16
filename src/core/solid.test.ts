@@ -182,10 +182,11 @@ describe("volume", () => {
       box({ width: 140, depth: 100, height: 90, wall: 3, radius: 0, pattern: { kind, size: 9, gap: 3, bottom } });
     const plain = build(params("none", false)).volume;
     const s = 9;
-    const motifArea = { square: s * s, hexagon: (Math.sqrt(3) / 2) * s * s, yagasuri: 4 * s * s, circle: (Math.PI * s * s) / 4 };
+    // 矢絣の 1 単位は羽 1 枚 = 平行四辺形 2 つ。
+    const motifArea = { square: s * s, hexagon: (Math.sqrt(3) / 2) * s * s, yagasuri: 2 * s * s, circle: (Math.PI * s * s) / 4 };
     for (const kind of ["square", "hexagon", "yagasuri", "circle"] as const) {
       const p = params(kind, true);
-      const holes = Object.values(placePattern(deriveLayout(p), p.pattern)).reduce((n, f) => n + f.centers.length, 0);
+      const holes = Object.values(placePattern(deriveLayout(p), p.pattern)).reduce((n, f) => n + f.holes.length, 0);
       expect(holes).toBeGreaterThan(20);
       const removed = plain - build(p).volume;
       // 円は折れ線なので、弦の誤差 0.02 mm の分だけ面積が小さい。
