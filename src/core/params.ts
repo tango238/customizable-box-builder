@@ -96,5 +96,11 @@ export const STACK_CLEARANCE = 0.3;
 /** この高さを超えると X2D で使えるノズルが限られる。 */
 export const NOZZLE_HEIGHT_LIMIT = 256;
 
+/**
+ * BambuStudio の X2D 標準設定のままスライスできる底面の上限 (短辺、長辺)。BambuStudio 2.9.2 の CLI で測った値。
+ * 片方のノズルが左端の 20.5 mm に届かないことと、スカートの幅で決まる。
+ */
+export const STANDARD_PLATE = { short: 228, long: 249 } as const;
+
 /** g/cm³。TPU は Bambu TPU 95A の値。85A は 1.18、AMS 用は 1.26 で、種類により数 % 変わる。 */
 export const DENSITY: Record<Material, number> = { PLA: 1.26, PETG: 1.28, TPU: 1.22 };

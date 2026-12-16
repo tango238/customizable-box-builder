@@ -10,17 +10,23 @@ import { strFromU8, unzipSync } from "fflate";
 import Module from "manifold-3d";
 import type { BoxMesh } from "../src/core/api.ts";
 import { checkMesh, parse3mf, parseStl } from "../src/core/meshcheck.ts";
-import type { BoxParams } from "../src/core/params.ts";
+import type { BoxParams, Material } from "../src/core/params.ts";
 import { SAMPLES } from "../src/core/samples.ts";
 import { buildBox } from "../src/core/solid.ts";
 import { toStl } from "../src/core/stl.ts";
 import { to3mf } from "../src/core/threemf.ts";
+import { fitsStandardPlate } from "../src/core/validate.ts";
 
 const APP = "/Applications/BambuStudio.app/Contents";
 const BIN = `${APP}/MacOS/BambuStudio`;
 const PROFILES = `${APP}/Resources/profiles/BBL`;
-const SETTINGS = [`${PROFILES}/machine/Bambu Lab X2D 0.4 nozzle.json`, `${PROFILES}/process/0.20mm Standard @BBL X2D.json`].join(";");
-const FILAMENT = `${PROFILES}/filament/Bambu PLA Basic @BBL X2D 0.4 nozzle.json`;
+const MACHINE = `${PROFILES}/machine/Bambu Lab X2D 0.4 nozzle.json`;
+const PROCESS = `${PROFILES}/process/0.20mm Standard @BBL X2D.json`;
+const FILAMENTS: Record<Material, string> = {
+  PLA: `${PROFILES}/filament/Bambu PLA Basic @BBL X2D 0.4 nozzle.json`,
+  PETG: `${PROFILES}/filament/Bambu PETG Basic @BBL X2D 0.4 nozzle.json`,
+  TPU: `${PROFILES}/filament/Bambu TPU 95A @BBL X2D 0.4 nozzle.json`,
+};
 
 interface Row {
   name: string;
@@ -36,6 +42,19 @@ const filter = process.argv.slice(2);
 const samples = SAMPLES.filter((s) => filter.length === 0 || filter.some((f) => s.name.includes(f)));
 const dir = mkdtempSync(join(tmpdir(), "box-bambu-"));
 console.log(`files: ${dir}`);
+
+// 標準設定でプレートに収まらない大きさの箱は、スカートなし、両ノズルとも全面に届く設定で、形だけを確かめる。
+const override = (path: string, name: string, values: object) => {
+  const out = join(dir, name);
+  writeFileSync(out, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), ...values }));
+  return out;
+};
+const FULL_AREA = "0x0,256x0,256x256,0x256";
+const STANDARD = [MACHINE, PROCESS].join(";");
+const FULL_PLATE = [
+  override(MACHINE, "machine-full.json", { extruder_printable_area: [FULL_AREA, FULL_AREA], extruder_printable_height: ["261", "261"] }),
+  override(PROCESS, "process-full.json", { skirt_loops: "0" }),
+].join(";");
 
 const wasm = await Module();
 wasm.setup();
@@ -96,7 +115,8 @@ function check(name: string, format: "3mf" | "stl", params: BoxParams, mesh: Box
   const out = join(dir, `${name.replace(/\W+/g, "_")}-${format}`);
   mkdirSync(out, { recursive: true });
   const start = performance.now();
-  run(["--load-settings", SETTINGS, "--load-filaments", FILAMENT, "--slice", "0", "--debug", "2", "--outputdir", out, "--export-3mf", "o.3mf", file], true);
+  const settings = fitsStandardPlate(params.width, params.depth) ? STANDARD : FULL_PLATE;
+  run(["--load-settings", settings, "--load-filaments", FILAMENTS[params.material], "--slice", "0", "--debug", "2", "--outputdir", out, "--export-3mf", "o.3mf", file], true);
   row.sliceSeconds = (performance.now() - start) / 1000;
 
   let result: { return_code: number; error_string: string; sliced_plates?: { warning_message: string; objects: { bbox: { width: number; depth: number; height: number } }[] }[] };

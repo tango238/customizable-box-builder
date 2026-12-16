@@ -1,7 +1,7 @@
 // 入力の検証。メッセージは理由と、実際の数値での有効範囲を示す。
 import type { FieldId, Issue } from "./api";
 import { cellExtents, deriveLayout, type Layout } from "./layout";
-import { type BoxParams, type DividerLayout, DIVIDER_STEP, LIMITS, NOZZLE_HEIGHT_LIMIT, RADIUS_STEP, WALLS } from "./params";
+import { type BoxParams, type DividerLayout, DIVIDER_STEP, LIMITS, NOZZLE_HEIGHT_LIMIT, RADIUS_STEP, STANDARD_PLATE, WALLS } from "./params";
 import { type Face, handleHasFlatTop, handleOutline, placePattern, SIDE_FACES, type Vec2 } from "./pattern";
 
 const EPS = 1e-9;
@@ -31,6 +31,13 @@ export function validate(params: BoxParams): Issue[] {
   }
   if (!/^#[0-9a-fA-F]{6}$/.test(params.color)) error("color", "色は #RRGGBB の形で指定してください");
   if (widthMsg || depthMsg) return issues;
+  if (!fitsStandardPlate(W, D)) {
+    add(
+      "warning",
+      W >= D ? "width" : "depth",
+      `BambuStudio の X2D 標準設定で置けるのは ${STANDARD_PLATE.short} × ${STANDARD_PLATE.long} mm までです。この大きさは、スカートをなしにし、プレート全面に届くノズルを使ってください`,
+    );
+  }
 
   const radiusMsg = checkNumber(R, "角 R", 0, Math.min(W, D) / 2, RADIUS_STEP, "短辺の半分まで");
   error("radius", radiusMsg);
@@ -86,6 +93,10 @@ export function validate(params: BoxParams): Issue[] {
     }
   }
   return issues;
+}
+
+export function fitsStandardPlate(width: number, depth: number): boolean {
+  return Math.min(width, depth) <= STANDARD_PLATE.short && Math.max(width, depth) <= STANDARD_PLATE.long;
 }
 
 const FACE_NAMES: Record<Face, string> = { left: "左", right: "右", front: "手前", back: "奥", floor: "底" };

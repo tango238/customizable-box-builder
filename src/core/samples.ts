@@ -28,6 +28,10 @@ export const SAMPLES: Sample[] = [
   ...KINDS.map((kind) => ({ name: `pattern-${kind}`, params: box({ pattern: { kind } }) })),
   ...KINDS.map((kind) => ({ name: `pattern-${kind}-bottom`, params: box({ pattern: { kind, bottom: true } }) })),
   { name: "bottom-only", params: box({ pattern: { bottom: true } }) },
+  ...(["PETG", "TPU"] as const).map((material) => ({
+    name: `material-${material}`,
+    params: box({ material, pattern: { kind: "hexagon" }, handle: { enabled: true }, stackable: true }),
+  })),
   { name: "dividers-even", params: box({ dividersX: even(3), dividersY: even(2) }) },
   { name: "dividers-custom", params: box({ dividersX: { mode: "custom", positions: [10, 40.5, 100.2] }, dividersY: { mode: "custom", positions: [30] } }) },
   { name: "dividers-10x10-large", params: box({ width: 256, depth: 256, height: 100, dividersX: even(10), dividersY: even(10) }) },

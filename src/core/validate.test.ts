@@ -77,6 +77,8 @@ const RULES: Rule[] = [
   { name: "handle over the stack foot", field: "handleTop", severity: "error", says: ["10〜49 mm", "スタックの足"], bad: { stackable: true, handle: handle({ top: 50 }) }, good: { stackable: true, handle: handle({ top: 49 }) } },
   { name: "box too low for any handle", field: "handle", severity: "error", says: ["24 mm 以上"], bad: { height: 20, wall: 4, handle: handle({ height: 10, top: 10 }) }, good: { height: 24, wall: 4, handle: handle({ height: 10, top: 10 }) } },
   { name: "taller than the nozzle limit", field: "height", severity: "warning", says: ["256 mm", "261 mm", "ノズル"], bad: { height: 257 }, good: { height: 256 } },
+  { name: "short side over the standard plate", field: "width", severity: "warning", says: ["228 × 249 mm"], bad: { width: 229, depth: 229 }, good: { width: 249, depth: 228 } },
+  { name: "long side over the standard plate", field: "depth", severity: "warning", says: ["228 × 249 mm", "スカート"], bad: { width: 100, depth: 250 }, good: { width: 100, depth: 249 } },
   { name: "colour not #RRGGBB", field: "color", severity: "error", says: ["#RRGGBB"], bad: { color: "#12345" }, good: { color: "#12345a" } },
   { name: "divider behind the handle", field: "handle", severity: "warning", says: ["仕切り板が見えます", "前後の面"], bad: { handle: handle({}), dividersY: even(1) }, good: { handle: handle({}) } },
   // 穴の底は z = 80 - 15 - 25 = 40。板の上端がそこまでなら見えない。
@@ -117,7 +119,7 @@ describe("validate", () => {
       const notes = validate(box({ handle: handle({ shape }) })).filter((i) => i.severity === "note");
       expect(notes.map((i) => i.field)).toEqual(["handleShape"]);
     }
-    expect(validate(box({ handle: handle({ shape: "arch", faces: "frontBack", width: 150, height: 10 }), width: 256 }))).toEqual([]);
+    expect(validate(box({ handle: handle({ shape: "arch", faces: "frontBack", width: 150, height: 10 }), width: 240 }))).toEqual([]);
   });
 
   test("a disabled handle is not checked", () => {
