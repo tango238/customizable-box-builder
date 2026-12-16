@@ -109,8 +109,9 @@ function check(name: string, format: "3mf" | "stl", params: BoxParams, mesh: Box
   if (result.return_code !== 0) problems.push(`bambu: return_code ${result.return_code}: ${result.error_string}`);
   for (const plate of result.sliced_plates ?? []) {
     if (plate.warning_message) problems.push(`bambu: warning: ${plate.warning_message}`);
+    // result.json の bbox は小さな箱で実物より大きく出ることがある (30 × 30 の箱で 41.15)。高さだけを見て、平面の大きさは G-code で測る。
     const b = plate.objects[0]?.bbox;
-    if (b && [b.width, b.depth, b.height].some((v, i) => !(Math.abs(v - want[i]) < 1e-2))) problems.push(`bambu: sliced bbox ${b.width}×${b.depth}×${b.height}`);
+    if (b && !(Math.abs(b.height - params.height) < 1e-2)) problems.push(`bambu: sliced height ${b.height}`);
   }
   if (result.return_code !== 0) return row;
 
@@ -126,7 +127,13 @@ function check(name: string, format: "3mf" | "stl", params: BoxParams, mesh: Box
   if (!slice.includes('key="support_used" value="false"')) problems.push("bambu: support used");
   for (const w of slice.matchAll(/<warning [^>]*>/g)) problems.push(`bambu: slice warning ${w[0]}`);
 
-  const gcode = readFileSync(join(out, "plate_1.gcode"), "utf8").slice(0, 200_000);
+  const fullGcode = readFileSync(join(out, "plate_1.gcode"), "utf8");
+  // 外周の線の中心は外形より線幅の半分 (約 0.2 mm) 内側を通る。スライサーは置くときに 90° 回すことがある。
+  const printed = outerWallExtent(fullGcode);
+  const [lo, hi] = [Math.min(params.width, params.depth), Math.max(params.width, params.depth)];
+  const [plo, phi] = [Math.min(printed.x, printed.y), Math.max(printed.x, printed.y)];
+  if (!(plo > lo - 0.6 && plo < lo && phi > hi - 0.6 && phi < hi)) problems.push(`bambu: printed outer wall ${printed.x.toFixed(2)}×${printed.y.toFixed(2)}`);
+  const gcode = fullGcode.slice(0, 200_000);
   const setting = (key: string) => gcode.match(new RegExp(`^; ${key} = (.*)$`, "m"))?.[1];
   if (setting("printer_model") !== "Bambu Lab X2D") problems.push(`bambu: printer ${setting("printer_model")}`);
   if (setting("enable_support") !== "0") problems.push(`bambu: enable_support ${setting("enable_support")}`);
@@ -135,6 +142,49 @@ function check(name: string, format: "3mf" | "stl", params: BoxParams, mesh: Box
   const filament = Number(gcode.match(/^; total filament volume \[cm\^3\] : ([\d.]+)/m)?.[1]);
   if (filament > 0) row.fillRatio = filament / mesh.volume;
   return row;
+}
+
+/** G-code の外周 (Outer wall) を押し出す動きの x, y の幅。円弧 (G2 / G3) は膨らみも含める。 */
+function outerWallExtent(gcode: string): { x: number; y: number } {
+  let feature = "";
+  let [x, y] = [NaN, NaN];
+  let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
+  const add = (px: number, py: number) => {
+    minX = Math.min(minX, px);
+    maxX = Math.max(maxX, px);
+    minY = Math.min(minY, py);
+    maxY = Math.max(maxY, py);
+  };
+  for (const line of gcode.split("\n")) {
+    if (line.startsWith("; FEATURE: ")) feature = line.slice(11).trim();
+    const cmd = line.match(/^G([0-3]) (.*)/);
+    if (!cmd) continue;
+    const word = (k: string) => {
+      const m = cmd[2].split(";")[0].match(new RegExp(`(?:^|\\s)${k}(-?[\\d.]+)`));
+      return m ? Number(m[1]) : undefined;
+    };
+    const [nx, ny, e] = [word("X") ?? x, word("Y") ?? y, word("E") ?? 0];
+    if (feature === "Outer wall" && e > 0 && Number.isFinite(x)) {
+      add(x, y);
+      add(nx, ny);
+      if (cmd[1] === "2" || cmd[1] === "3") {
+        // 中心 (x + I, y + J) の円のうち、なぞった範囲にある上下左右の端。
+        const [cx, cy] = [x + (word("I") ?? 0), y + (word("J") ?? 0)];
+        const r = Math.hypot(x - cx, y - cy);
+        const a0 = Math.atan2(y - cy, x - cx);
+        let sweep = Math.atan2(ny - cy, nx - cx) - a0;
+        if (cmd[1] === "3" && sweep <= 0) sweep += 2 * Math.PI;
+        if (cmd[1] === "2" && sweep >= 0) sweep -= 2 * Math.PI;
+        for (let k = -8; k <= 8; k++) {
+          const a = (k * Math.PI) / 2;
+          const t = (a - a0) / sweep;
+          if (t > 0 && t < 1) add(cx + r * Math.cos(a), cy + r * Math.sin(a));
+        }
+      }
+    }
+    [x, y] = [nx, ny];
+  }
+  return { x: maxX - minX, y: maxY - minY };
 }
 
 function run(args: string[], allowFailure = false): string {
