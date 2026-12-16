@@ -5,7 +5,7 @@ export const HANDLE_SHAPES = ["roundedRect", "oval", "half"] as const;
 /** leftRight = 左右の面 (x = ±width/2)、frontBack = 前後の面 (y = ±depth/2)。 */
 export const HANDLE_FACES = ["leftRight", "frontBack"] as const;
 export const WALLS = [2, 3, 4] as const;
-export const MATERIALS = ["PLA", "PETG"] as const;
+export const MATERIALS = ["PLA", "PETG", "TPU"] as const;
 
 export type PatternKind = (typeof PATTERN_KINDS)[number];
 export type HandleShape = (typeof HANDLE_SHAPES)[number];
@@ -95,5 +95,5 @@ export const STACK_CLEARANCE = 0.3;
 /** この高さを超えると X2D で使えるノズルが限られる。 */
 export const NOZZLE_HEIGHT_LIMIT = 256;
 
-/** g/cm³ */
-export const DENSITY: Record<Material, number> = { PLA: 1.26, PETG: 1.28 };
+/** g/cm³。TPU は Bambu TPU 95A の値。85A は 1.18、AMS 用は 1.26 で、種類により数 % 変わる。 */
+export const DENSITY: Record<Material, number> = { PLA: 1.26, PETG: 1.28, TPU: 1.22 };

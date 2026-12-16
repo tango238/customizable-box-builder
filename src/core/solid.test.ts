@@ -198,6 +198,7 @@ describe("volume", () => {
   test("weight estimate is solid volume × density", () => {
     expect(estimateGrams(10_000, "PLA")).toBeCloseTo(12.6, 10);
     expect(estimateGrams(10_000, "PETG")).toBeCloseTo(12.8, 10);
+    expect(estimateGrams(10_000, "TPU")).toBeCloseTo(12.2, 10);
   });
 });
 
