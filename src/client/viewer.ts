@@ -67,10 +67,10 @@ export class Viewer {
     container.append(this.renderer.domElement);
 
     this.camera.up.set(0, 0, 1);
-    const sky = new HemisphereLight(0xffffff, 0x7a7670, 1.7);
+    const sky = new HemisphereLight(0xffffff, 0x9a968f, 2.1);
     sky.position.set(0, 0, 1);
     // カメラに付けた光。どの向きから見ても、面ごとの明暗が付く。
-    const head = new DirectionalLight(0xffffff, 1.5);
+    const head = new DirectionalLight(0xffffff, 2);
     head.position.set(-1, 1.5, 1);
     const aim = new Object3D();
     aim.position.set(0, 0, -1);
