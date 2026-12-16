@@ -1,0 +1,10 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	// 公開 URL の一部になる (https://<name>.<アカウント>.workers.dev)。
+	"name": "box-builder",
+	"compatibility_date": "2026-12-01",
+	// Worker のコードはなく、静的ファイルだけを配信する。assets.directory は @cloudflare/vite-plugin がビルド時に埋める。
+	"assets": {
+		"not_found_handling": "single-page-application"
+	}
+}
