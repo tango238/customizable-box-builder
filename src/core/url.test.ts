@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { DEFAULT_PARAMS } from "./params";
+import { type BoxParams, DEFAULT_PARAMS, HANDLE_SHAPES } from "./params";
 import { box } from "./samples";
 import { decodeParams, encodeParams } from "./url";
 
@@ -33,6 +33,7 @@ describe("URL", () => {
     ],
     ["numbers still being typed", box({ width: NaN, dividersX: { mode: "custom", positions: [10, NaN, 30] }, dividerHeight: NaN })],
     ["custom with no positions", box({ dividersY: { mode: "custom", positions: [] } })],
+    ...HANDLE_SHAPES.map((shape): [string, BoxParams] => [`handle shape ${shape}`, box({ handle: { enabled: true, shape } })]),
   ])("round trip: %s", (_, params) => {
     const decoded = decodeParams(`?${encodeParams(params)}`);
     expect(decoded.issues).toEqual([]);

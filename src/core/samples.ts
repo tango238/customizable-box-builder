@@ -36,6 +36,11 @@ export const SAMPLES: Sample[] = [
     HANDLE_FACES.map((faces) => ({ name: `handle-${shape}-${faces}`, params: box({ handle: { enabled: true, shape, faces } }) })),
   ),
   { name: "handle-divider-crossing", params: box({ handle: { enabled: true }, dividersY: even(1) }) },
+  // 板 (y = -36〜-34) が、穴の端の斜めの辺や弧の後ろを通る。
+  ...(["arch", "trapezoid", "hexagon"] as const).map((shape) => ({
+    name: `handle-divider-${shape}`,
+    params: box({ handle: { enabled: true, shape }, dividersY: { mode: "custom", positions: [12] } }),
+  })),
   // 取手穴は y = -30〜30。内壁は y = -48。板の面が穴の縁 y = ±30 にちょうど重なる 2 通り (穴の内側に板 / 外側に板)。
   { name: "handle-divider-flush-inside", params: box({ handle: { enabled: true, width: 60 }, dividersY: { mode: "custom", positions: [18, 76] } }) },
   { name: "handle-divider-flush-outside", params: box({ handle: { enabled: true, width: 60 }, dividersY: { mode: "custom", positions: [16, 78] } }) },

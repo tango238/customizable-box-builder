@@ -1,7 +1,8 @@
 // 箱の全パラメータ。単位は mm。URL・画面・形状計算はすべてこの型だけを共有する。
 
 export const PATTERN_KINDS = ["none", "square", "circle", "hexagon", "yagasuri"] as const;
-export const HANDLE_SHAPES = ["roundedRect", "oval", "half"] as const;
+/** 並びは URL の値と画面の順。古い URL を読めるよう、足すときは末尾に足す。 */
+export const HANDLE_SHAPES = ["roundedRect", "oval", "half", "arch", "trapezoid", "hexagon"] as const;
 /** leftRight = 左右の面 (x = ±width/2)、frontBack = 前後の面 (y = ±depth/2)。 */
 export const HANDLE_FACES = ["leftRight", "frontBack"] as const;
 export const WALLS = [2, 3, 4] as const;

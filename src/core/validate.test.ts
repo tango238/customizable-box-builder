@@ -85,6 +85,8 @@ const RULES: Rule[] = [
   { name: "divider face flush with the hole edge", field: "handle", severity: "warning", says: ["仕切り板が見えます"], bad: { handle: handle({ width: 60 }), dividersY: custom(18) }, good: { handle: handle({ width: 60 }), dividersY: custom(16) } },
   // 板は y = 35〜37、上端 z = 45。半円の穴の底はそこで z ≈ 52.9 なので見えないが、角丸長方形 (底 z = 40) なら見える。
   { name: "divider behind the low part of a rounded rectangle but not of a half ellipse", field: "handle", severity: "warning", says: ["仕切り板が見えます"], bad: { handle: handle({ shape: "roundedRect" }), dividersY: custom(83), dividerHeight: 43 }, good: { handle: handle({ shape: "half" }), dividersY: custom(83), dividerHeight: 43 } },
+  // 六角形 (幅 80、高さ 25、v = 40〜65) の左下の斜辺は 45°。板 y = 35〜37 の後ろでの穴の下端は v ≈ 45.4。
+  { name: "divider below the hexagon's slanted lower edge", field: "handle", severity: "warning", says: ["仕切り板が見えます"], bad: { handle: handle({ shape: "hexagon" }), dividersY: custom(83), dividerHeight: 44 }, good: { handle: handle({ shape: "hexagon" }), dividersY: custom(83), dividerHeight: 43 } },
   { name: "flat-topped oval may sag", field: "handleShape", severity: "note", says: ["たわむ"], bad: { handle: handle({ shape: "oval", width: 41, height: 40 }) }, good: { handle: handle({ shape: "oval", width: 40, height: 40 }) } },
   { name: "pattern size not a number", field: "patternSize", severity: "error", says: ["数値"], bad: { pattern: { kind: "square", size: NaN } }, good: { pattern: { kind: "none", size: NaN } } },
   { name: "pattern size below range", field: "patternSize", severity: "error", says: ["5〜30 mm"], bad: { pattern: { kind: "circle", size: 4 } }, good: { pattern: { kind: "circle", size: 5 } } },
@@ -110,11 +112,12 @@ describe("validate", () => {
     expect(find(box(rule.good), rule)).toEqual([]);
   });
 
-  test("square and half handles have a flat top that may sag", () => {
-    for (const shape of ["roundedRect", "half"] as const) {
+  test("square, half, trapezoid and hexagon handles have a flat top that may sag; the arch does not", () => {
+    for (const shape of ["roundedRect", "half", "trapezoid", "hexagon"] as const) {
       const notes = validate(box({ handle: handle({ shape }) })).filter((i) => i.severity === "note");
       expect(notes.map((i) => i.field)).toEqual(["handleShape"]);
     }
+    expect(validate(box({ handle: handle({ shape: "arch", faces: "frontBack", width: 150, height: 10 }), width: 256 }))).toEqual([]);
   });
 
   test("a disabled handle is not checked", () => {

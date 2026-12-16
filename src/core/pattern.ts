@@ -77,33 +77,128 @@ function same(a: Vec2, b: Vec2) {
 
 const translate = (poly: Vec2[], du: number, dv: number): Vec2[] => poly.map(([u, v]) => [u + du, v + dv]);
 
-/** 取手穴の輪郭。面の中央 u = 0 に置く。 */
+/** 取手穴の輪郭 (反時計回りの凸多角形)。面の中央 u = 0 に置き、どの形も幅 × 高さの枠いっぱいに広がる。 */
 export function handleOutline(h: HandleLayout): Vec2[] {
-  const midV = (h.top + h.bottom) / 2;
-  if (h.shape === "roundedRect") {
-    return translate(roundedRect(h.width / 2, h.height / 2, Math.min(8, h.width / 4, h.height / 4)), 0, midV);
-  }
-  if (h.shape === "oval") {
-    return translate(roundedRect(h.width / 2, h.height / 2, Math.min(h.width, h.height) / 2), 0, midV);
-  }
-  // 半円: 上辺が平らな半楕円。左上から下を回って右上へ。
   const a = h.width / 2;
-  const b = h.height;
-  const n = segmentsPerQuarter(Math.max(a, b));
-  const out: Vec2[] = [];
-  for (let q = 2; q <= 3; q++) {
-    for (let i = 0; i < n; i++) {
-      const [c, s] = quarterUnit(q, i, n);
-      out.push([a * c, h.top + b * s]);
+  const H = h.height;
+  const midV = (h.top + h.bottom) / 2;
+  switch (h.shape) {
+    case "roundedRect":
+      return translate(roundedRect(a, H / 2, Math.min(8, h.width / 4, H / 4)), 0, midV);
+    case "oval":
+      return translate(roundedRect(a, H / 2, Math.min(h.width, H) / 2), 0, midV);
+    case "half":
+      // 上辺が平らな半楕円。左上から下を回って右上へ。
+      return halfEllipse(a, H, h.top, -1);
+    case "arch":
+      // 下辺が平らな半楕円。右下から上を回って左下へ。
+      return halfEllipse(a, H, h.bottom, 1);
+    case "trapezoid": {
+      // 下辺が幅いっぱい。上辺は左右それぞれ i だけ内側。斜辺は水平から 63° 以上。
+      const r = handleCornerRadius(H);
+      const k = handleInset(h) / H;
+      const [lo, hi] = [h.bottom + r, h.top - r];
+      const b = a - r;
+      const t = b - k * (hi - lo);
+      return inflate(
+        [
+          [-b, lo],
+          [b, lo],
+          [t, hi],
+          [-t, hi],
+        ],
+        r,
+      );
+    }
+    case "hexagon": {
+      // 左右の頂点が高さの中央。上下の辺は水平で、左右それぞれ i だけ内側。斜辺は水平から 45° 以上。
+      const r = handleCornerRadius(H);
+      const k = handleInset(h) / (H / 2);
+      const tip = a - r;
+      const half = H / 2 - r;
+      const t = tip - k * half;
+      return inflate(
+        [
+          [-tip, midV],
+          [-t, midV - half],
+          [t, midV - half],
+          [tip, midV],
+          [t, midV + half],
+          [-t, midV + half],
+        ],
+        r,
+      );
     }
   }
-  out.push([a, h.top]);
+}
+
+/** 台形と六角形の、とがった形での左右それぞれの寄せ幅。 */
+export const handleInset = (h: Pick<HandleLayout, "width" | "height">): number => Math.min(h.height / 2, h.width / 4);
+
+/** 台形と六角形の角の丸めの半径。 */
+export const handleCornerRadius = (height: number): number => Math.min(5, height / 5);
+
+/** 横の半径 a、縦の半径 b の半楕円。弦の側が v = base。dir = 1 で上に、-1 で下に膨らむ。 */
+function halfEllipse(a: number, b: number, base: number, dir: 1 | -1): Vec2[] {
+  const n = segmentsPerQuarter(Math.max(a, b));
+  const out: Vec2[] = [];
+  for (const q of dir > 0 ? [0, 1] : [2, 3]) {
+    for (let i = 0; i < n; i++) {
+      const [c, s] = quarterUnit(q, i, n);
+      out.push([a * c, base + b * s]);
+    }
+  }
+  out.push([dir * -a, base]);
+  return out;
+}
+
+/**
+ * 反時計回りの凸多角形 q を r だけ外へ広げた輪郭 (q と半径 r の円のミンコフスキー和)。
+ * 辺は q の辺を r だけ外へ平行移動したもの、角は q の頂点を中心とする半径 r の円弧になる。
+ * 円弧は弦の誤差が CHORD_ERROR 以下になるよう分け、上下左右を向く点を必ず頂点にする。
+ * そのため外形の幅と高さは、q の幅と高さにちょうど 2r を足したものになる。
+ */
+function inflate(q: Vec2[], r: number): Vec2[] {
+  const Q = Math.PI / 2;
+  const step = 2 * Math.acos(1 - CHORD_ERROR / r);
+  // 辺 a→b の外向きの法線の角度。反時計回りなので進行方向の右側。
+  const normal = (a: Vec2, b: Vec2) => Math.atan2(-(b[0] - a[0]), b[1] - a[1]);
+  const unit = (angle: number): Vec2 => {
+    const m = Math.round(angle / Q);
+    if (Math.abs(angle - m * Q) < 1e-12) return quarterUnit(((m % 4) + 4) % 4, 0, 1);
+    return [Math.cos(angle), Math.sin(angle)];
+  };
+  const out: Vec2[] = [];
+  q.forEach((p, k) => {
+    const a0 = normal(q[(k + q.length - 1) % q.length], p);
+    let a1 = normal(p, q[(k + 1) % q.length]);
+    if (a1 < a0) a1 += 2 * Math.PI;
+    const stops = [a0];
+    for (let m = Math.floor(a0 / Q) + 1; m * Q < a1 - 1e-12; m++) if (m * Q > a0 + 1e-12) stops.push(m * Q);
+    stops.push(a1);
+    const at = (angle: number): Vec2 => {
+      const [c, s] = unit(angle);
+      return [p[0] + r * c, p[1] + r * s];
+    };
+    for (let j = 0; j + 1 < stops.length; j++) {
+      const n = Math.max(1, Math.ceil((stops[j + 1] - stops[j]) / step - 1e-9));
+      for (let i = 0; i < n; i++) push(out, at(stops[j] + ((stops[j + 1] - stops[j]) * i) / n));
+    }
+    push(out, at(a1));
+  });
   return out;
 }
 
 /** 上辺が水平で、印刷で少したわみ得る取手穴か。 */
 export function handleHasFlatTop(h: Pick<HandleLayout, "shape" | "width" | "height">): boolean {
-  return h.shape !== "oval" || h.width > h.height;
+  switch (h.shape) {
+    case "oval":
+      return h.width > h.height;
+    case "arch":
+      return false;
+    default:
+      return true;
+  }
 }
 
 /** 柄の格子。穴の形が 2 つあれば列ごとに交互に使う。 */

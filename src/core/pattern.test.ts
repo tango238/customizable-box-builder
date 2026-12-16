@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { deriveLayout } from "./layout";
-import { type BoxParams, PATTERN_KINDS, STACK_CLEARANCE } from "./params";
-import { type Face, handleOutline, holePolygons, placePattern, type Vec2 } from "./pattern";
+import { type BoxParams, HANDLE_SHAPES, PATTERN_KINDS, STACK_CLEARANCE } from "./params";
+import { type Face, handleCornerRadius, handleOutline, holePolygons, placePattern, type Vec2 } from "./pattern";
 import { box, SAMPLES } from "./samples";
 import { validate } from "./validate";
 
@@ -61,6 +61,10 @@ const rect = (u0: number, u1: number, v0: number, v1: number): Poly => [
 const CASES: [string, BoxParams][] = PATTERN_KINDS.filter((k) => k !== "none").flatMap((kind) => [
   [`${kind}, handle and dividers`, box({ pattern: { kind, size: 7, gap: 2, bottom: true }, handle: { enabled: true, shape: "oval", width: 50, height: 20 }, dividersX: { mode: "custom", positions: [30.5] }, dividersY: { mode: "even", count: 1 }, dividerHeight: 50 })],
   [`${kind}, stackable round box, thick wall`, box({ stackable: true, wall: 4, radius: 30, pattern: { kind, size: 6, gap: 3, bottom: true }, handle: { enabled: true, faces: "frontBack", shape: "half" }, dividersY: { mode: "even", count: 2 } })],
+  ...(["arch", "trapezoid", "hexagon"] as const).map((shape): [string, BoxParams] => [
+    `${kind}, ${shape} handle`,
+    box({ pattern: { kind, size: 6, gap: 2, bottom: true }, handle: { enabled: true, faces: "frontBack", shape, width: 70, height: 30, top: 12 }, dividersX: { mode: "even", count: 1 } }),
+  ]),
 ]);
 
 describe("pattern placement", () => {
@@ -261,14 +265,62 @@ describe("pattern placement", () => {
 });
 
 describe("handle outline", () => {
-  test.each(["roundedRect", "oval", "half"] as const)("%s spans the given width and height, top edge at the given distance from the top", (shape) => {
-    const p = box({ handle: { enabled: true, shape, width: 70, height: 24, top: 12 } });
-    const o = handleOutline(deriveLayout(p).handle!);
-    const us = o.map(([u]) => u);
-    const vs = o.map(([, v]) => v);
-    expect(Math.min(...us)).toBeCloseTo(-35, 12);
-    expect(Math.max(...us)).toBeCloseTo(35, 12);
-    expect(Math.max(...vs)).toBeCloseTo(80 - 12, 12);
-    expect(Math.min(...vs)).toBeCloseTo(80 - 12 - 24, 12);
+  const SIZES = [
+    [20, 10],
+    [20, 60],
+    [70, 24],
+    [150, 10],
+    [150, 60],
+  ] as const;
+  const outline = (shape: (typeof HANDLE_SHAPES)[number], width: number, height: number) =>
+    handleOutline(deriveLayout(box({ height: 100, handle: { enabled: true, shape, width, height, top: 12 } })).handle!);
+
+  test.each(HANDLE_SHAPES)("%s spans the entered width and height, top edge at the given distance from the top", (shape) => {
+    for (const [width, height] of SIZES) {
+      const o = outline(shape, width, height);
+      const us = o.map(([u]) => u);
+      const vs = o.map(([, v]) => v);
+      expect(Math.min(...us)).toBeCloseTo(-width / 2, 12);
+      expect(Math.max(...us)).toBeCloseTo(width / 2, 12);
+      expect(Math.max(...vs)).toBeCloseTo(100 - 12, 12);
+      expect(Math.min(...vs)).toBeCloseTo(100 - 12 - height, 12);
+    }
+  });
+
+  test.each(HANDLE_SHAPES)("%s is a strictly convex counter-clockwise polygon", (shape) => {
+    for (const [width, height] of SIZES) {
+      const o = outline(shape, width, height);
+      for (let i = 0; i < o.length; i++) {
+        const [a, b, c] = [o[i], o[(i + 1) % o.length], o[(i + 2) % o.length]];
+        expect((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  test.each(["trapezoid", "hexagon"] as const)("%s: the hole's ceiling is no shallower than 45° below the rounded top corners", (shape) => {
+    for (const [width, height] of SIZES) {
+      const o = outline(shape, width, height);
+      const flatFrom = 100 - 12 - handleCornerRadius(height);
+      for (let i = 0; i < o.length; i++) {
+        const [a, b] = [o[i], o[(i + 1) % o.length]];
+        // 穴から壁へ向かう法線 (dv, -du)。上を向く辺が穴の天井。
+        const [nu, nv] = [b[1] - a[1], -(b[0] - a[0])];
+        if (nv > Math.abs(nu) + 1e-9) expect(Math.min(a[1], b[1])).toBeGreaterThanOrEqual(flatFrom - 1e-9);
+      }
+      // 天井の平らな辺は上端にある。
+      const top = o.filter(([, v]) => v === Math.max(...o.map(([, w]) => w)));
+      expect(top.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  test("hexagon has its points at mid height; trapezoid is widest at the bottom; arch is flat at the bottom", () => {
+    for (const [width, height] of SIZES) {
+      const mid = 100 - 12 - height / 2;
+      const widest = (o: Vec2[]) => o.filter(([u]) => Math.abs(Math.abs(u) - width / 2) < 1e-9).map(([, v]) => v);
+      for (const v of widest(outline("hexagon", width, height))) expect(v).toBeCloseTo(mid, 9);
+      for (const v of widest(outline("trapezoid", width, height))) expect(v).toBeLessThanOrEqual(100 - 12 - height + handleCornerRadius(height) + 1e-9);
+      const arch = outline("arch", width, height);
+      expect(arch.filter(([, v]) => v === 100 - 12 - height).map(([u]) => u).sort((x, y) => x - y)).toEqual([-width / 2, width / 2]);
+    }
   });
 });
