@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { HandleShape, PatternKind } from "../core/params";
 
-// 選択肢に添える 18 px の図。色は文字色に合わせる。
 const Svg = ({ children }: { children: ReactNode }) => (
   <svg className="icon" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" focusable="false">
     {children}

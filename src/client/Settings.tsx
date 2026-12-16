@@ -45,7 +45,6 @@ const HANDLE_FACES: Option<HandleFaces>[] = [
 const WALL_OPTIONS: Option<number>[] = WALLS.map((w) => ({ value: w, label: `${w} mm` }));
 const MATERIAL_OPTIONS = MATERIALS.map((m) => ({ value: m, label: m }));
 
-/** よく使われるフィラメントの色。 */
 const PALETTE = [
   { name: "白", hex: "#F2F2F0" },
   { name: "黒", hex: "#1B1B1B" },
