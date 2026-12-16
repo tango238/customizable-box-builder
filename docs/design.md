@@ -83,7 +83,7 @@
 - 3MF はコア仕様だけを使います。単位は millimeter、色は `basematerials` の `displaycolor` (#RRGGBBFF) で、物体の `pid` / `pindex` から参照します。生成アプリ名は Box Builder です。
 - 座標は箱の底面の中央が原点のまま書きます。BambuStudio は読み込み時に置き直します。
 - 頂点は float32 の座標が同じものを 1 つにまとめます。3MF の数値は、その float32 に戻る最短の 10 進表記です。STL と 3MF で同じ座標・同じつながりになります。
-- BambuStudio 02.09.02.65 の CLI でスライスすると、`basematerials` の色も `m:colorgroup` の色も (物体単位でも三角形単位でも) 使われず、読み込んだフィラメントの色になります。CLI では色が届くかを確かめられないので、仕様どおり `basematerials` に入れています。画面で開いたときの扱いは未確認です。
+- BambuStudio 02.09.02.65 の CLI でスライスすると、`basematerials` の色も `m:colorgroup` の色も (物体単位でも三角形単位でも) 使われず、読み込んだフィラメントの色になります。画面で 3MF を開くと、`basematerials` の色 (`#F2F2F0` で確認) がフィラメントの色になります。
 - STL には単位と色がありません。mm の値をそのまま書きます。
 
 ## 印刷できる大きさ
