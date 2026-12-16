@@ -169,7 +169,7 @@ export function Choice<T extends string | number>(p: {
       aria-describedby={describedBy(p.issues.length > 0 && issuesId(id))}
     >
       <legend id={`${id}-legend`}>{p.label}</legend>
-      <div className="segmented">
+      <div className={p.options.some((o) => o.icon) ? "segmented with-icons" : "segmented"}>
         {p.options.map((o) => (
           <label key={String(o.value)} className="segment">
             <input
