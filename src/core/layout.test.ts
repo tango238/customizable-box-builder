@@ -43,6 +43,41 @@ describe("deriveLayout", () => {
     expect(deriveLayout({ ...params, dividerHeight: 100 }).dividerHeight).toBe(78);
   });
 
+  test("the bottom radius is limited by 20 mm, half the height and a third of the short side", () => {
+    expect(deriveLayout(box({ width: 150, depth: 100, height: 80 })).maxBottomRadius).toBe(20);
+    expect(deriveLayout(box({ width: 150, depth: 100, height: 30 })).maxBottomRadius).toBe(15);
+    expect(deriveLayout(box({ width: 45, depth: 100, height: 80 })).maxBottomRadius).toBe(15);
+  });
+
+  test("the bottom radius does not change the inner size or the compartments", () => {
+    const params = box({ dividersX: { mode: "even", count: 3 }, dividersY: { mode: "custom", positions: [10, 50] } });
+    const [square, round] = [0, 15].map((bottomRadius) => deriveLayout({ ...params, bottomRadius }));
+    expect(round.inner).toEqual(square.inner);
+    expect(round.compartmentsX).toEqual(square.compartmentsX);
+    expect(round.compartmentsY).toEqual(square.compartmentsY);
+    expect(round.dividerHeight).toBe(square.dividerHeight);
+  });
+
+  test("an arc level that lands on the corner radius leaves no sliver between levels", () => {
+    // 内側の円弧は半径 8。cos 60° = 1/2 の段は寄せ 10 - 4 = 6、高さ 10 - 4√3。
+    const l = deriveLayout(box({ wall: 2, radius: 6, bottomRadius: 10 }));
+    expect(l.innerLevels.filter(({ d }) => Math.abs(d - 6) < 1e-6)).toEqual([{ z: expect.closeTo(10 - 4 * Math.sqrt(3), 9), d: 6 }]);
+    for (const levels of [l.outerLevels, l.innerLevels]) {
+      for (let i = 1; i < levels.length; i++) expect(levels[i].z - levels[i - 1].z).toBeGreaterThan(1e-3);
+    }
+  });
+
+  test("returns quickly with few levels for hostile bottom radii and walls", () => {
+    const start = performance.now();
+    for (const bottomRadius of [999999999999999, 1e300, Infinity, -Infinity, -5, NaN]) {
+      for (const wall of [2, 0, -999999999999999, NaN]) {
+        const l = deriveLayout(box({ bottomRadius, wall }));
+        expect(l.outerLevels.length + l.innerLevels.length).toBeLessThan(100);
+      }
+    }
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   test("does not throw on broken numbers", () => {
     const l = deriveLayout(box({ width: NaN, wall: NaN, dividersX: { mode: "even", count: 1e9 } }));
     expect(l.dividerPositionsX).toEqual([]);

@@ -41,9 +41,22 @@ export function validate(params: BoxParams): Issue[] {
 
   const radiusMsg = checkNumber(R, "角 R", 0, Math.min(W, D) / 2, RADIUS_STEP, "短辺の半分まで");
   error("radius", radiusMsg);
-  if (heightMsg || !wallOk || radiusMsg) return issues;
-
   const layout = deriveLayout(params);
+  // 高さが誤りなら上限が決まらない。スタック可なら使わない。
+  const bottomRadiusMsg =
+    heightMsg || params.stackable
+      ? null
+      : checkNumber(
+          params.bottomRadius,
+          "底の角 R",
+          LIMITS.bottomRadius.min,
+          layout.maxBottomRadius,
+          RADIUS_STEP,
+          `${LIMITS.bottomRadius.max} mm、高さの半分、短辺の 1/3 のうち最も小さい値まで`,
+        );
+  error("bottomRadius", bottomRadiusMsg);
+  if (heightMsg || !wallOk || radiusMsg || bottomRadiusMsg) return issues;
+
   checkDividers(params, layout, error);
   if (layout.dividerPositionsX.length + layout.dividerPositionsY.length > 0 && params.dividerHeight !== null) {
     error(
@@ -197,11 +210,15 @@ function checkHandle(params: BoxParams, layout: Layout, error: ErrorFn) {
     error("handleWidth", checkNumber(width, "取手穴の幅", LIMITS.handleWidth.min, max, 1, max < LIMITS.handleWidth.max ? sideReason : undefined));
   }
   const base = layout.wallBase;
-  const baseReason = layout.stackable ? "スタックの足にかからない範囲" : "底にかからない範囲";
+  const overBottomRadius = layout.bottomRadius > layout.wall;
+  const baseReason = layout.stackable ? "スタックの足にかからない範囲" : overBottomRadius ? "底の角 R にかからない範囲" : "底にかからない範囲";
   const heightMax = Math.min(LIMITS.handleHeight.max, H - base - LIMITS.handleTop.min);
   if (heightMax < LIMITS.handleHeight.min) {
-    const need = Math.ceil(base + LIMITS.handleTop.min + LIMITS.handleHeight.min - 1e-6);
-    error("handle", `箱が低く、取手穴が入りません(高さ ${need} mm 以上が必要)`);
+    const room = LIMITS.handleTop.min + LIMITS.handleHeight.min;
+    const need = Math.ceil(base + room - 1e-6);
+    // 底の角 R がなければ入る高さなら、小さくする方法も示す。
+    const orSmaller = overBottomRadius && H - room >= layout.wall ? `。底の角 R を ${fmt(H - room)} mm 以下にしても入ります` : "";
+    error("handle", `箱が低く、取手穴が入りません(高さ ${need} mm 以上が必要)${orSmaller}`);
     return;
   }
   const heightMsg = checkNumber(

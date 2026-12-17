@@ -38,6 +38,14 @@ const RULES: Rule[] = [
   { name: "radius negative", field: "radius", severity: "error", says: ["0〜50 mm"], bad: { radius: -0.5 }, good: { radius: 0 } },
   { name: "radius off the 0.5 step", field: "radius", severity: "error", says: ["0.5 mm 単位"], bad: { radius: 2.3 }, good: { radius: 2.5 } },
   { name: "radius not a number", field: "radius", severity: "error", says: ["数値"], bad: { radius: NaN }, good: { radius: 8 } },
+  { name: "bottom radius over 20", field: "bottomRadius", severity: "error", says: ["底の角 R は 0〜20 mm", "20 mm、高さの半分、短辺の 1/3"], bad: { bottomRadius: 20.5 }, good: { bottomRadius: 20 } },
+  { name: "bottom radius over half the height", field: "bottomRadius", severity: "error", says: ["0〜15 mm", "高さの半分"], bad: { height: 30, bottomRadius: 15.5 }, good: { height: 30, bottomRadius: 15 } },
+  // 40 / 3 = 13.33 なので、0.5 mm 刻みでは 13 まで。
+  { name: "bottom radius over a third of the short side", field: "bottomRadius", severity: "error", says: ["0〜13 mm", "短辺の 1/3"], bad: { depth: 40, bottomRadius: 13.5 }, good: { depth: 40, bottomRadius: 13 } },
+  { name: "bottom radius negative", field: "bottomRadius", severity: "error", says: ["0〜20 mm"], bad: { bottomRadius: -0.5 }, good: { bottomRadius: 0 } },
+  { name: "bottom radius off the 0.5 step", field: "bottomRadius", severity: "error", says: ["0.5 mm 単位"], bad: { bottomRadius: 2.3 }, good: { bottomRadius: 2.5 } },
+  { name: "bottom radius not a number", field: "bottomRadius", severity: "error", says: ["数値"], bad: { bottomRadius: NaN }, good: { bottomRadius: 8 } },
+  { name: "bottom radius is unused when stackable", field: "bottomRadius", severity: "error", says: ["0〜20 mm"], bad: { bottomRadius: 99 }, good: { bottomRadius: 99, stackable: true } },
   { name: "divider count not an integer", field: "dividersX", severity: "error", says: ["0〜10 の整数"], bad: { dividersX: even(2.5) }, good: { dividersX: even(2) } },
   { name: "divider count over 10", field: "dividersX", severity: "error", says: ["0〜10 の整数"], bad: { width: 256, dividersX: even(11) }, good: { width: 256, dividersX: even(10) } },
   // 内寸 46、4 枚で (46 - 8) / 5 = 7.6、3 枚で 10。
@@ -75,6 +83,14 @@ const RULES: Rule[] = [
   { name: "handle over the floor", field: "handleTop", severity: "error", says: ["10〜53 mm", "底にかからない"], bad: { handle: handle({ top: 54 }) }, good: { handle: handle({ top: 53 }) } },
   // 足の上端 2 + 0.3 + 2√2 ≈ 5.13。80 - 25 - 5.13 ≈ 49.87 なので 49 まで。
   { name: "handle over the stack foot", field: "handleTop", severity: "error", says: ["10〜49 mm", "スタックの足"], bad: { stackable: true, handle: handle({ top: 50 }) }, good: { stackable: true, handle: handle({ top: 49 }) } },
+  // 80 - 25 - 底の角 R 12 = 43。
+  { name: "handle over the bottom radius", field: "handleTop", severity: "error", says: ["10〜43 mm", "底の角 R にかからない"], bad: { bottomRadius: 12, handle: handle({ top: 44 }) }, good: { bottomRadius: 12, handle: handle({ top: 43 }) } },
+  // 底の角 R が壁厚以下なら、底の厚さ 4 で決まる。80 - 25 - 4 = 51。
+  { name: "handle over the floor when the bottom radius is within it", field: "handleTop", severity: "error", says: ["10〜51 mm", "底にかからない"], bad: { wall: 4, bottomRadius: 3, handle: handle({ top: 52 }) }, good: { wall: 4, bottomRadius: 3, handle: handle({ top: 51 }) } },
+  // 40 - 底の角 R 15 - 上の余白 10 = 15。
+  { name: "handle too tall above the bottom radius", field: "handleHeight", severity: "error", says: ["10〜15 mm", "底の角 R にかからない"], bad: { height: 40, bottomRadius: 15, handle: handle({ height: 16, top: 10 }) }, good: { height: 40, bottomRadius: 15, handle: handle({ height: 15, top: 10 }) } },
+  // 15 + 10 + 10 = 35 mm 要る。高さ 30 のままなら 30 - 20 = 10 まで。
+  { name: "bottom radius leaves no room for a handle", field: "handle", severity: "error", says: ["35 mm 以上", "底の角 R を 10 mm 以下"], bad: { height: 30, bottomRadius: 15, handle: handle({ height: 10, top: 10 }) }, good: { height: 30, bottomRadius: 10, handle: handle({ height: 10, top: 10 }) } },
   { name: "box too low for any handle", field: "handle", severity: "error", says: ["24 mm 以上"], bad: { height: 20, wall: 4, handle: handle({ height: 10, top: 10 }) }, good: { height: 24, wall: 4, handle: handle({ height: 10, top: 10 }) } },
   { name: "taller than the nozzle limit", field: "height", severity: "warning", says: ["256 mm", "261 mm", "ノズル"], bad: { height: 257 }, good: { height: 256 } },
   { name: "short side over the standard plate", field: "width", severity: "warning", says: ["228 × 249 mm"], bad: { width: 229, depth: 229 }, good: { width: 249, depth: 228 } },
@@ -130,6 +146,25 @@ describe("validate", () => {
     expect(validate(box({ dividerHeight: NaN }))).toEqual([]);
   });
 
+  test("a smaller bottom radius is suggested only when it makes room for the handle", () => {
+    // 高さ 20、壁 4 では、底の角 R が 0 でも取手穴は入らない。
+    const [issue] = validate(box({ height: 20, wall: 4, bottomRadius: 10, handle: handle({ height: 10, top: 10 }) }));
+    expect(issue.field).toBe("handle");
+    expect(issue.message).not.toContain("底の角 R");
+  });
+
+  test("stackable boxes get the same issues whatever the bottom radius is", () => {
+    const patch: Patch = { stackable: true, handle: handle({ top: 50 }), dividersX: even(99) };
+    const expected = validate(box(patch));
+    expect(expected.length).toBeGreaterThan(0);
+    for (const bottomRadius of [10, 99, NaN]) expect(validate(box({ ...patch, bottomRadius }))).toEqual(expected);
+  });
+
+  test("an invalid height hides the bottom radius check, and an invalid bottom radius hides the checks that depend on it", () => {
+    expect(validate(box({ height: NaN, bottomRadius: 99 })).map((i) => i.field)).toEqual(["height"]);
+    expect(validate(box({ bottomRadius: 99, dividersX: even(99), handle: handle({ width: 999 }) })).map((i) => i.field)).toEqual(["bottomRadius"]);
+  });
+
   test("an invalid outer size hides the checks that depend on it", () => {
     const issues = validate(box({ width: NaN, radius: 999, dividersX: even(99), handle: handle({ width: 999 }) }));
     expect(issues.map((i) => i.field)).toEqual(["width"]);
@@ -143,6 +178,7 @@ describe("validate", () => {
       height: n,
       wall: n,
       radius: n,
+      bottomRadius: n,
       dividersX: custom(n, n),
       dividersY: even(n),
       dividerHeight: n,

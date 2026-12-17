@@ -21,6 +21,7 @@ export function encodeParams(p: BoxParams): string {
     ["h", num(p.height)],
     ["t", num(p.wall)],
     ["r", num(p.radius)],
+    ["br", num(p.bottomRadius)],
     ["dxm", p.dividersX.mode],
     ["dx", dividers(p.dividersX)],
     ["dym", p.dividersY.mode],
@@ -98,6 +99,8 @@ export function decodeParams(search: string): DecodedUrl {
     height: number("h", d.height),
     wall: number("t", d.wall),
     radius: number("r", d.radius),
+    // br のない古いリンクは底が角のまま。初期値を変えても形が変わらないよう、初期値ではなく 0 と読む。
+    bottomRadius: number("br", 0),
     dividersX: divider("dxm", "dx", "dividersX", "縦の仕切り板", d.dividersX),
     dividersY: divider("dym", "dy", "dividersY", "横の仕切り板", d.dividersY),
     dividerHeight: dh === null ? d.dividerHeight : dh === "auto" ? null : parseNumber(dh),

@@ -61,6 +61,8 @@ const rect = (u0: number, u1: number, v0: number, v1: number): Poly => [
 const CASES: [string, BoxParams][] = PATTERN_KINDS.filter((k) => k !== "none").flatMap((kind) => [
   [`${kind}, handle and dividers`, box({ pattern: { kind, size: 7, gap: 2, bottom: true }, handle: { enabled: true, shape: "oval", width: 50, height: 20 }, dividersX: { mode: "custom", positions: [30.5] }, dividersY: { mode: "even", count: 1 }, dividerHeight: 50 })],
   [`${kind}, stackable round box, thick wall`, box({ stackable: true, wall: 4, radius: 30, pattern: { kind, size: 6, gap: 3, bottom: true }, handle: { enabled: true, faces: "frontBack", shape: "half" }, dividersY: { mode: "even", count: 2 } })],
+  [`${kind}, bottom radius over the wall`, box({ bottomRadius: 14, pattern: { kind, size: 6, gap: 2, bottom: true }, dividersX: { mode: "even", count: 1 } })],
+  [`${kind}, bottom radius within the wall`, box({ wall: 4, bottomRadius: 3, pattern: { kind, size: 6, gap: 2, bottom: true } })],
   ...(["arch", "trapezoid", "hexagon"] as const).map((shape): [string, BoxParams] => [
     `${kind}, ${shape} handle`,
     box({ pattern: { kind, size: 6, gap: 2, bottom: true }, handle: { enabled: true, faces: "frontBack", shape, width: 70, height: 30, top: 12 }, dividersX: { mode: "even", count: 1 } }),
@@ -70,10 +72,10 @@ const CASES: [string, BoxParams][] = PATTERN_KINDS.filter((k) => k !== "none").f
 describe("pattern placement", () => {
   test.each(CASES)("%s: every hole keeps the margin m from edges, handle and dividers", (_, params) => {
     expect(validate(params).filter((i) => i.severity === "error")).toEqual([]);
-    const { width: W, depth: D, height: H, wall: t, radius: R, stackable } = params;
+    const { width: W, depth: D, height: H, wall: t, radius: R, bottomRadius: B, stackable } = params;
     const m = Math.max(params.pattern.gap, t);
     const c = STACK_CLEARANCE;
-    const wallBase = stackable ? t + c + Math.SQRT2 * t : t;
+    const wallBase = stackable ? t + c + Math.SQRT2 * t : Math.max(t, B);
     const layout = deriveLayout(params);
     const handle = layout.handle ? handleOutline(layout.handle) : null;
     const holes = holesOf(params);
@@ -98,7 +100,7 @@ describe("pattern placement", () => {
         for (const j of junctions) expect(polyDist(hole, j)).toBeGreaterThanOrEqual(m - 1e-9);
       }
     }
-    const inset = (stackable ? 2 * t + c : t) + m;
+    const inset = (stackable ? 2 * t + c : Math.max(t, B)) + m;
     const [hw, hd, r] = [W / 2 - inset, D / 2 - inset, Math.max(R - inset, 0)];
     for (const hole of holes.floor!) {
       total++;

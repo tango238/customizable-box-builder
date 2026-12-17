@@ -3,12 +3,12 @@ import { type BoxParams, DEFAULT_PARAMS, HANDLE_SHAPES } from "./params";
 import { box } from "./samples";
 import { decodeParams, encodeParams } from "./url";
 
-const ALL_KEYS = ["w", "d", "h", "t", "r", "dxm", "dx", "dym", "dy", "dh", "he", "hs", "hf", "hw", "hh", "ht", "pk", "ps", "pg", "pb", "st", "c", "m"];
+const ALL_KEYS = ["w", "d", "h", "t", "r", "br", "dxm", "dx", "dym", "dy", "dh", "he", "hs", "hf", "hw", "hh", "ht", "pk", "ps", "pg", "pb", "st", "c", "m"];
 
 describe("URL", () => {
   test("always writes every parameter, even the defaults", () => {
     const keys = [...new URLSearchParams(encodeParams(DEFAULT_PARAMS)).keys()];
-    expect(keys.sort()).toEqual([...ALL_KEYS].sort());
+    expect(keys).toEqual(ALL_KEYS);
   });
 
   test.each([
@@ -21,6 +21,7 @@ describe("URL", () => {
         height: 260,
         wall: 4,
         radius: 12.5,
+        bottomRadius: 3.5,
         dividersX: { mode: "custom", positions: [10, 40.5, 100.2] },
         dividersY: { mode: "even", count: 7 },
         dividerHeight: 33.3,
@@ -31,7 +32,7 @@ describe("URL", () => {
         material: "PETG",
       }),
     ],
-    ["numbers still being typed", box({ width: NaN, dividersX: { mode: "custom", positions: [10, NaN, 30] }, dividerHeight: NaN })],
+    ["numbers still being typed", box({ width: NaN, bottomRadius: NaN, dividersX: { mode: "custom", positions: [10, NaN, 30] }, dividerHeight: NaN })],
     ["custom with no positions", box({ dividersY: { mode: "custom", positions: [] } })],
     ...HANDLE_SHAPES.map((shape): [string, BoxParams] => [`handle shape ${shape}`, box({ handle: { enabled: true, shape } })]),
   ])("round trip: %s", (_, params) => {
@@ -44,6 +45,11 @@ describe("URL", () => {
     const { params, issues } = decodeParams("w=200&pk=circle");
     expect(issues).toEqual([]);
     expect(params).toEqual(box({ width: 200, pattern: { kind: "circle" } }));
+  });
+
+  test("a missing br is 0, so links made before the setting keep their shape", () => {
+    expect(decodeParams("w=200&r=8").params.bottomRadius).toBe(0);
+    expect(decodeParams("w=200&r=8&br=4.5").params.bottomRadius).toBe(4.5);
   });
 
   test("a number that does not parse becomes NaN, so validate reports it", () => {

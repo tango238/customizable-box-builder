@@ -4,7 +4,7 @@ import Module from "manifold-3d";
 import { expect, test } from "vitest";
 import { deriveLayout } from "./layout";
 import { checkMesh, parse3mf, parseStl } from "./meshcheck";
-import { type BoxParams, DIVIDER_STEP, HANDLE_FACES, HANDLE_SHAPES, LIMITS, MATERIALS, PATTERN_KINDS, WALLS } from "./params";
+import { type BoxParams, DIVIDER_STEP, HANDLE_FACES, HANDLE_SHAPES, LIMITS, MATERIALS, PATTERN_KINDS, RADIUS_STEP, WALLS } from "./params";
 import { buildBox } from "./solid";
 import { toStl } from "./stl";
 import { to3mf } from "./threemf";
@@ -57,6 +57,9 @@ function generator(random: () => number) {
     const [width, depth, height] = [value(30, 256, 1), value(30, 256, 1), value(20, 260, 1)];
     const wall = pick(WALLS);
     const radius = pick([0, 0.5, 1, wall, wall + 0.5, value(0, Math.min(width, depth) / 2, 0.5), Math.min(width, depth) / 2]);
+    // 2 × 角 R − 壁厚では、内側の円弧の段 (cos 60° で寄せ (B + t) / 2) が角 R に重なることがある。
+    const maxBottomRadius = Math.floor(Math.min(LIMITS.bottomRadius.max, height / 2, Math.min(width, depth) / 3) / RADIUS_STEP) * RADIUS_STEP;
+    const bottomRadius = Math.min(pick([0, 0.5, wall, wall + 0.5, Math.max(2 * radius - wall, 0), value(0, maxBottomRadius, RADIUS_STEP), maxBottomRadius]), maxBottomRadius);
     const stackable = random() < 0.5;
     const params: BoxParams = {
       width,
@@ -64,6 +67,7 @@ function generator(random: () => number) {
       height,
       wall,
       radius,
+      bottomRadius,
       dividersX: dividers(width - 2 * wall, wall),
       dividersY: dividers(depth - 2 * wall, wall),
       dividerHeight: null,
@@ -97,7 +101,7 @@ test(`${CASES} random valid boxes export as closed solids (seed ${SEED})`, { tim
   const next = generator(random);
   let built = 0;
   let tries = 0;
-  const seen = { handle: 0, pattern: 0, bottom: 0, stackable: 0, dividers: 0, lowered: 0 };
+  const seen = { handle: 0, pattern: 0, bottom: 0, bottomRadius: 0, stackable: 0, dividers: 0, lowered: 0 };
   while (built < CASES) {
     tries++;
     const params = next();
@@ -105,6 +109,7 @@ test(`${CASES} random valid boxes export as closed solids (seed ${SEED})`, { tim
     seen.handle += +params.handle.enabled;
     seen.pattern += +(params.pattern.kind !== "none");
     seen.bottom += +params.pattern.bottom;
+    seen.bottomRadius += +(params.bottomRadius > 0 && !params.stackable);
     seen.stackable += +params.stackable;
     const l = deriveLayout(params);
     seen.dividers += +(l.dividerPositionsX.length + l.dividerPositionsY.length > 0);

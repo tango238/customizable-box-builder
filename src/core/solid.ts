@@ -57,15 +57,25 @@ export function buildBox(wasm: ManifoldToplevel, params: BoxParams): BoxMesh {
   }
 }
 
-/** 段を順に結んだ立体。段の間は凸なので、隣り合う 2 段の凸包がそのまま側面になる。 */
+/**
+ * 段を順に結んだ立体。全体が凸なら全段の凸包を 1 回で作る。底の角 R では段の間隔が 0.01 mm ほどになることがあり、
+ * 薄い片の凸包は頂点が欠けて段差を残す。凸でない足の形は、隣り合う 2 段ごとの凸包をつなぐ。
+ */
 function loft(wasm: ManifoldToplevel, L: Layout, levels: Level[], n: number, own: (m: Manifold) => Manifold): Manifold {
   const ring = ({ z, d }: Level): Vec3[] =>
     roundedRect(L.width / 2 - d, L.depth / 2 - d, Math.max(L.radius - d, 0), n).map(([x, y]) => [x, y, z]);
+  if (isConvex(levels)) return own(wasm.Manifold.hull(levels.flatMap(ring)));
   const pieces: Manifold[] = [];
   for (let i = 1; i < levels.length; i++) {
     pieces.push(own(wasm.Manifold.hull([...ring(levels[i - 1]), ...ring(levels[i])])));
   }
-  return pieces.length === 1 ? pieces[0] : own(wasm.Manifold.union(pieces));
+  return own(wasm.Manifold.union(pieces));
+}
+
+/** 上へ行くほど、寄せ量の減り方が緩くなるか。 */
+function isConvex(levels: Level[]): boolean {
+  const slopes = levels.slice(1).map((b, i) => (b.d - levels[i].d) / (b.z - levels[i].z));
+  return slopes.every((s, i) => i === 0 || s >= slopes[i - 1] - 1e-9);
 }
 
 /** 内側から引く仕切り板の範囲。内側からはみ出す分は何も削らない。 */

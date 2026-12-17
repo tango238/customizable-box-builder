@@ -28,6 +28,8 @@ export interface BoxParams {
   height: number;
   wall: number;
   radius: number;
+  /** 底と側面の境目の丸み。スタック可のときは使わない。 */
+  bottomRadius: number;
   /** 前後方向に通し、左右に区切る板 (縦方向)。 */
   dividersX: DividerLayout;
   /** 左右方向に通し、前後に区切る板 (横方向)。 */
@@ -62,6 +64,7 @@ export const DEFAULT_PARAMS: BoxParams = {
   height: 80,
   wall: 2,
   radius: 8,
+  bottomRadius: 0,
   dividersX: { mode: "even", count: 0 },
   dividersY: { mode: "even", count: 0 },
   dividerHeight: null,
@@ -76,6 +79,7 @@ export const LIMITS = {
   width: { min: 30, max: 256 },
   depth: { min: 30, max: 256 },
   height: { min: 20, max: 260 },
+  bottomRadius: { min: 0, max: 20 },
   dividerCount: { min: 0, max: 10 },
   compartment: { min: 10 },
   dividerHeight: { min: 5 },
@@ -86,7 +90,7 @@ export const LIMITS = {
   patternGap: { min: 2, max: 10 },
 } as const;
 
-/** 角 R だけは短辺の半分が端数になり得るので 0.5 mm 刻み。外形と取手・柄は 1 mm、仕切りは 0.1 mm。 */
+/** 角 R は短辺の半分が端数になり得るので 0.5 mm 刻み。底の角 R もそろえる。外形と取手・柄は 1 mm、仕切りは 0.1 mm。 */
 export const RADIUS_STEP = 0.5;
 export const DIVIDER_STEP = 0.1;
 

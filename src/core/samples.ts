@@ -67,4 +67,28 @@ export const SAMPLES: Sample[] = [
       pattern: { kind: "hexagon", size: 8, gap: 3, bottom: true },
     }),
   },
+  // 底の角 R。既定の箱は 150 × 100 × 80、壁 2、角 R 8。
+  { name: "bottom-r-over-corner-r", params: box({ radius: 4, bottomRadius: 12 }) },
+  { name: "bottom-r-square-corner", params: box({ radius: 0, bottomRadius: 10 }) },
+  { name: "bottom-r-within-wall", params: box({ wall: 4, bottomRadius: 3 }) },
+  { name: "bottom-r-max", params: box({ bottomRadius: 20 }) },
+  // 高さの半分まで。内側の円弧の段のひとつ (cos 60° で寄せ (10 + 2) / 2) がちょうど角 R 6 に重なる。
+  { name: "bottom-r-half-height", params: box({ width: 60, depth: 60, height: 20, radius: 6, bottomRadius: 10 }) },
+  // 短辺の 1/3 まで。角 R も上限で、上から見ると円になる。
+  { name: "bottom-r-third-round", params: box({ width: 30, depth: 30, height: 40, radius: 15, bottomRadius: 10 }) },
+  // 縦の板の 1 枚目 (外面から 12〜14 mm) は、底の丸い部分に立つ。
+  { name: "bottom-r-dividers", params: box({ bottomRadius: 15, dividersX: { mode: "custom", positions: [10, 70] }, dividersY: even(1), dividerHeight: 40 }) },
+  // 取手穴の下端 80 - 43 - 25 = 12 は底の角 R の上端と同じ高さ。
+  {
+    name: "bottom-r-everything",
+    params: box({
+      wall: 3,
+      radius: 12,
+      bottomRadius: 12,
+      dividersX: even(2),
+      handle: { enabled: true, faces: "frontBack", width: 60, top: 43 },
+      pattern: { kind: "hexagon", size: 8, gap: 3, bottom: true },
+    }),
+  },
+  { name: "bottom-r-stackable", params: box({ stackable: true, bottomRadius: 10 }) },
 ];
