@@ -92,6 +92,11 @@ export function Settings({ params: p, layout, issuesFor, dispatch }: Props) {
         {mm("radius", "角 R", p.radius, (radius) => edit("radius", { radius }), 0, upTo(Math.min(p.width, p.depth) / 2, Infinity, 0, RADIUS_STEP) ?? LIMITS.width.max / 2, {
           step: RADIUS_STEP,
         })}
+        {mm("bottomRadius", "底の角 R", p.bottomRadius, (bottomRadius) => edit("bottomRadius", { bottomRadius }), LIMITS.bottomRadius.min, upTo(layout.maxBottomRadius, Infinity, 0, RADIUS_STEP) ?? LIMITS.bottomRadius.max, {
+          step: RADIUS_STEP,
+          disabled: p.stackable,
+          hint: p.stackable ? "底が積むための足の形になるので、スタックとは同時に使えません。値は残ります。" : "底と側面の境目を丸めます。",
+        })}
       </Section>
 
       <Section title="仕切り板">
