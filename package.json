@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.client.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
     "check:bambu": "node --import ./scripts/resolve-ts.ts scripts/check-bambu.ts",
+    "probe:plate": "node --import ./scripts/resolve-ts.ts scripts/probe-plate.ts",
     "deploy": "pnpm build && wrangler deploy"
   },
   "dependencies": {
