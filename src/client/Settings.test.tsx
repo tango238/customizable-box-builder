@@ -23,14 +23,61 @@ function show(patch: Partial<BoxParams>) {
   return { params: () => current };
 }
 
-const field = () => screen.getByLabelText("底の角 R") as HTMLInputElement;
-const slider = () => screen.getByLabelText("底の角 R (スライダー)") as HTMLInputElement;
-const described = () =>
-  field()
+const field = (label = "底の角 R") => screen.getByLabelText(label) as HTMLInputElement;
+const slider = (label = "底の角 R") => screen.getByLabelText(`${label} (スライダー)`) as HTMLInputElement;
+const described = (label = "底の角 R") =>
+  field(label)
     .getAttribute("aria-describedby")!
     .split(" ")
     .map((id) => document.getElementById(id)!.textContent)
     .join(" ");
+
+describe("補助ノズル", () => {
+  const toggle = () => screen.getByLabelText("補助ノズルを使う(サポート材など)") as HTMLInputElement;
+  const hint = "上限が 235 × 256 × 256 mm になります。";
+
+  it("「高さ」のすぐ下にあり、初期値はオフ", () => {
+    show({});
+    const fields = [...document.querySelectorAll(".field")];
+    const height = fields.findIndex((f) => f.contains(field("高さ")));
+    expect(fields[height + 1].contains(toggle())).toBe(true);
+    expect(toggle().checked).toBe(false);
+    expect(screen.queryByText(hint)).toBeNull();
+  });
+
+  it("オンにすると上限が変わる。大きすぎる箱の値は縮めず、エラーだけを出す", () => {
+    const { params } = show({ width: 256, depth: 256, height: 260 });
+    expect(field("横幅").getAttribute("aria-invalid")).toBeNull();
+    expect(slider("横幅").max).toBe("256");
+
+    fireEvent.click(toggle());
+    expect(params()).toMatchObject({ auxNozzle: true, width: 256, depth: 256, height: 260 });
+    expect(screen.getByText(hint)).toBeTruthy();
+    for (const label of ["横幅", "奥行き"]) {
+      expect(field(label).value).toBe("256");
+      expect(field(label).getAttribute("aria-invalid")).toBe("true");
+      expect(slider(label).max).toBe("235");
+      expect(described(label)).toContain("補助ノズルを使うと、幅と奥行きの短い方は 235 mm まで");
+    }
+    expect(field("高さ").getAttribute("aria-invalid")).toBe("true");
+    expect(slider("高さ").max).toBe("256");
+    expect(described("高さ")).toContain("高さは 20〜256 mm にしてください");
+
+    fireEvent.click(toggle());
+    expect(params()).toMatchObject({ auxNozzle: false, width: 256, depth: 256, height: 260 });
+    expect(field("横幅").getAttribute("aria-invalid")).toBeNull();
+    expect(field("高さ").getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByText(hint)).toBeNull();
+  });
+
+  it("もう一方の辺が 235 mm 以下なら、長い方の辺は 256 mm まで入れられる", () => {
+    show({ auxNozzle: true, width: 256, depth: 235 });
+    expect(slider("横幅").max).toBe("256");
+    expect(slider("奥行き").max).toBe("235");
+    expect(field("横幅").getAttribute("aria-invalid")).toBeNull();
+    expect(field("奥行き").getAttribute("aria-invalid")).toBeNull();
+  });
+});
 
 describe("底の角 R", () => {
   it("「角 R」のすぐ下にある", () => {

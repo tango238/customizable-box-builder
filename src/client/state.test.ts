@@ -39,8 +39,8 @@ describe("ダウンロードできるか", () => {
   it("エラーがあるとできない。警告だけならできる", () => {
     expect(status(run(ready(), { type: "edit", field: "width", patch: { width: NaN } }))).toBe("invalid");
 
-    const tall = { ...DEFAULT_PARAMS, height: 258 };
-    const warned = run(ready(), { type: "edit", field: "height", patch: { height: 258 } }, builtFor(tall));
+    const wide = { ...DEFAULT_PARAMS, width: 256 };
+    const warned = run(ready(), { type: "edit", field: "width", patch: { width: 256 } }, builtFor(wide));
     expect(collectIssues(warned.params, warned.urlIssues).map((i) => i.severity)).toContain("warning");
     expect(status(warned)).toBe("ready");
   });

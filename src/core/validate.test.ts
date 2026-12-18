@@ -21,6 +21,7 @@ const even = (count: number) => ({ mode: "even", count }) as const;
 const custom = (...positions: number[]) => ({ mode: "custom", positions }) as const;
 const handle = (h: Partial<BoxParams["handle"]>) => ({ enabled: true, ...h });
 const stepsOf20 = (n: number) => Array.from({ length: n }, (_, i) => 15 + 20 * i);
+const aux = { auxNozzle: true } as const;
 
 // 既定の箱は 150 × 100 × 80、壁 2、角 R 8。
 const RULES: Rule[] = [
@@ -32,6 +33,12 @@ const RULES: Rule[] = [
   { name: "height below range", field: "height", severity: "error", says: ["20〜260 mm"], bad: { height: 19 }, good: { height: 20 } },
   { name: "height above range", field: "height", severity: "error", says: ["20〜260 mm"], bad: { height: 261 }, good: { height: 260 } },
   { name: "height off step", field: "height", severity: "error", says: ["1 mm 単位"], bad: { height: 80.2 }, good: { height: 80 } },
+  // 補助ノズルを使うと 235 × 256 × 256。箱は 90° 回せるので、短い方の辺だけが 235 まで。
+  { name: "aux nozzle: width over the short limit", field: "width", severity: "error", says: ["30〜235 mm", "補助ノズル"], bad: { ...aux, width: 236, depth: 256 }, good: { ...aux, width: 235, depth: 256 } },
+  { name: "aux nozzle: depth over the short limit", field: "depth", severity: "error", says: ["30〜235 mm", "補助ノズル"], bad: { ...aux, width: 256, depth: 236 }, good: { ...aux, width: 256, depth: 235 } },
+  { name: "aux nozzle: both sides over the short limit", field: "width", severity: "error", says: ["30〜235 mm"], bad: { ...aux, width: 240, depth: 240 }, good: { ...aux, width: 235, depth: 240 } },
+  { name: "aux nozzle: long side over range", field: "width", severity: "error", says: ["30〜256 mm"], bad: { ...aux, width: 257 }, good: { ...aux, width: 256 } },
+  { name: "aux nozzle: height over range", field: "height", severity: "error", says: ["20〜256 mm"], bad: { ...aux, height: 257 }, good: { ...aux, height: 256 } },
   { name: "wall not 2/3/4", field: "wall", severity: "error", says: ["2・3・4"], bad: { wall: 2.5 }, good: { wall: 3 } },
   { name: "wall 5", field: "wall", severity: "error", says: ["2・3・4"], bad: { wall: 5 }, good: { wall: 4 } },
   { name: "radius over half the short side", field: "radius", severity: "error", says: ["角 R は 0〜50 mm", "短辺の半分まで"], bad: { radius: 50.5 }, good: { radius: 50 } },
@@ -92,9 +99,10 @@ const RULES: Rule[] = [
   // 15 + 10 + 10 = 35 mm 要る。高さ 30 のままなら 30 - 20 = 10 まで。
   { name: "bottom radius leaves no room for a handle", field: "handle", severity: "error", says: ["35 mm 以上", "底の角 R を 10 mm 以下"], bad: { height: 30, bottomRadius: 15, handle: handle({ height: 10, top: 10 }) }, good: { height: 30, bottomRadius: 10, handle: handle({ height: 10, top: 10 }) } },
   { name: "box too low for any handle", field: "handle", severity: "error", says: ["24 mm 以上"], bad: { height: 20, wall: 4, handle: handle({ height: 10, top: 10 }) }, good: { height: 24, wall: 4, handle: handle({ height: 10, top: 10 }) } },
-  { name: "taller than the nozzle limit", field: "height", severity: "warning", says: ["256 mm", "261 mm", "ノズル"], bad: { height: 257 }, good: { height: 256 } },
-  { name: "short side over the standard plate", field: "width", severity: "warning", says: ["228 × 249 mm"], bad: { width: 229, depth: 229 }, good: { width: 249, depth: 228 } },
-  { name: "long side over the standard plate", field: "depth", severity: "warning", says: ["228 × 249 mm", "スカート"], bad: { width: 100, depth: 250 }, good: { width: 100, depth: 249 } },
+  { name: "width over the standard plate", field: "width", severity: "warning", says: ["255 × 255 mm", "スカートのループ数"], bad: { width: 256 }, good: { width: 255 } },
+  { name: "depth over the standard plate", field: "depth", severity: "warning", says: ["255 × 255 mm"], bad: { width: 100, depth: 256 }, good: { width: 100, depth: 255 } },
+  { name: "aux nozzle: short side over the standard plate", field: "width", severity: "warning", says: ["228 × 249 mm"], bad: { ...aux, width: 229, depth: 229 }, good: { ...aux, width: 249, depth: 228 } },
+  { name: "aux nozzle: long side over the standard plate", field: "depth", severity: "warning", says: ["228 × 249 mm", "スカートのループ数"], bad: { ...aux, width: 100, depth: 250 }, good: { ...aux, width: 100, depth: 249 } },
   { name: "colour not #RRGGBB", field: "color", severity: "error", says: ["#RRGGBB"], bad: { color: "#12345" }, good: { color: "#12345a" } },
   { name: "divider behind the handle", field: "handle", severity: "warning", says: ["仕切り板が見えます", "前後の面"], bad: { handle: handle({}), dividersY: even(1) }, good: { handle: handle({}) } },
   // 穴の底は z = 80 - 15 - 25 = 40。板の上端がそこまでなら見えない。
@@ -121,6 +129,11 @@ const find = (params: BoxParams, rule: Rule) => validate(params).filter((i) => i
 describe("validate", () => {
   test("the default box has no issues", () => {
     expect(validate(box())).toEqual([]);
+  });
+
+  test("with only the main nozzle, a box up to 260 mm tall or 247 × 229 mm has no issues", () => {
+    expect(validate(box({ height: 260 }))).toEqual([]);
+    expect(validate(box({ width: 247, depth: 229, height: 70 }))).toEqual([]);
   });
 
   test.each(RULES)("$name", (rule) => {

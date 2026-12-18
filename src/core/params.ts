@@ -26,6 +26,8 @@ export interface BoxParams {
   width: number;
   depth: number;
   height: number;
+  /** 補助ノズルも使う (サポート材を別の材料で刷るときなど)。刷れる大きさが変わる。 */
+  auxNozzle: boolean;
   wall: number;
   radius: number;
   /** 底と側面の境目の丸み。スタック可のときは使わない。 */
@@ -62,6 +64,7 @@ export const DEFAULT_PARAMS: BoxParams = {
   width: 150,
   depth: 100,
   height: 80,
+  auxNozzle: false,
   wall: 2,
   radius: 8,
   bottomRadius: 0,
@@ -75,10 +78,11 @@ export const DEFAULT_PARAMS: BoxParams = {
   material: "PLA",
 };
 
+/** 幅・奥行き・高さの上限は BUILD_VOLUMES にある。 */
 export const LIMITS = {
-  width: { min: 30, max: 256 },
-  depth: { min: 30, max: 256 },
-  height: { min: 20, max: 260 },
+  width: { min: 30 },
+  depth: { min: 30 },
+  height: { min: 20 },
   bottomRadius: { min: 0, max: 20 },
   dividerCount: { min: 0, max: 10 },
   compartment: { min: 10 },
@@ -97,14 +101,27 @@ export const DIVIDER_STEP = 0.1;
 /** スタック時の足と、下の箱の開口部との片側の隙間。はめ合いを変えるときはここだけを直す。 */
 export const STACK_CLEARANCE = 0.3;
 
-/** この高さを超えると X2D で使えるノズルが限られる。 */
-export const NOZZLE_HEIGHT_LIMIT = 256;
-
 /**
- * BambuStudio の X2D 標準設定のままスライスできる底面の上限 (短辺、長辺)。BambuStudio 2.9.2 の CLI で測った値。
- * 片方のノズルが左端の 20.5 mm に届かないことと、スカートの幅で決まる。
+ * X2D で刷れる大きさ。short / long は底面の短辺と長辺 (箱はプレート上で 90° 回せる)。
+ * standardPlate は BambuStudio の標準設定のまま置ける底面 (実測、docs/design.md)。
  */
-export const STANDARD_PLATE = { short: 228, long: 249 } as const;
+export interface BuildVolume {
+  short: number;
+  long: number;
+  height: number;
+  standardPlate: { short: number; long: number };
+}
+
+/** aux の short は公式値 235.5 mm を 1 mm 刻みに切り捨てた値。補助ノズルはプレート左端の 20.5 mm に届かない。 */
+export const BUILD_VOLUMES = {
+  main: { short: 256, long: 256, height: 260, standardPlate: { short: 255, long: 255 } },
+  aux: { short: 235, long: 256, height: 256, standardPlate: { short: 228, long: 249 } },
+} as const satisfies Record<string, BuildVolume>;
+
+export const buildVolume = (auxNozzle: boolean): BuildVolume => BUILD_VOLUMES[auxNozzle ? "aux" : "main"];
+
+/** もう一方の辺が other のとき、この辺に入れられる上限。 */
+export const maxSide = (v: BuildVolume, other: number) => (other > v.short ? v.short : v.long);
 
 /** g/cm³。TPU は Bambu TPU 95A の値。85A は 1.18、AMS 用は 1.26 で、種類により数 % 変わる。 */
 export const DENSITY: Record<Material, number> = { PLA: 1.26, PETG: 1.28, TPU: 1.22 };

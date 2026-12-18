@@ -2,13 +2,28 @@ import { describe, expect, test } from "vitest";
 import { type BoxParams, DEFAULT_PARAMS, HANDLE_SHAPES } from "./params";
 import { box } from "./samples";
 import { decodeParams, encodeParams } from "./url";
+import { validate } from "./validate";
 
 const ALL_KEYS = ["w", "d", "h", "t", "r", "br", "dxm", "dx", "dym", "dy", "dh", "he", "hs", "hf", "hw", "hh", "ht", "pk", "ps", "pg", "pb", "st", "c", "m"];
 
 describe("URL", () => {
-  test("always writes every parameter, even the defaults", () => {
+  test("always writes every parameter but an, even the defaults", () => {
     const keys = [...new URLSearchParams(encodeParams(DEFAULT_PARAMS)).keys()];
     expect(keys).toEqual(ALL_KEYS);
+  });
+
+  test("an is written only when the aux nozzle is on, so links made before the setting stay the same", () => {
+    const old = "w=256&d=256&h=260&t=2&r=8&br=0&dxm=even&dx=0&dym=even&dy=0&dh=auto&he=0&hs=roundedRect&hf=leftRight&hw=80&hh=25&ht=15&pk=none&ps=10&pg=3&pb=0&st=0&c=F2F2F0&m=PLA";
+    const { params, issues } = decodeParams(old);
+    expect(issues).toEqual([]);
+    expect(params).toEqual(box({ width: 256, depth: 256, height: 260 }));
+    expect(validate(params).filter((i) => i.severity === "error")).toEqual([]);
+    expect(encodeParams(params)).toBe(old);
+
+    const on = encodeParams({ ...params, auxNozzle: true });
+    expect(on).toContain("&h=260&an=1&");
+    expect(decodeParams(on).params.auxNozzle).toBe(true);
+    expect(encodeParams(decodeParams(on).params)).toBe(on);
   });
 
   test.each([
@@ -19,6 +34,7 @@ describe("URL", () => {
         width: 256,
         depth: 31,
         height: 260,
+        auxNozzle: true,
         wall: 4,
         radius: 12.5,
         bottomRadius: 3.5,
@@ -67,6 +83,7 @@ describe("URL", () => {
     ["he=yes", "handle"],
     ["pb=2", "patternBottom"],
     ["st=true", "stackable"],
+    ["an=2", "auxNozzle"],
     ["c=red", "color"],
     ["dxm=grid", "dividersX"],
   ] as const)("an unknown value keeps the default and reports an error: %s", (query, field) => {

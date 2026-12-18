@@ -3,7 +3,7 @@ import type { BoxParams } from "./params";
 
 /** 入力欄と対応づける識別子。URL のキーの検証結果もこの単位で返す。 */
 export type FieldId =
-  | "width" | "depth" | "height" | "wall" | "radius" | "bottomRadius"
+  | "width" | "depth" | "height" | "auxNozzle" | "wall" | "radius" | "bottomRadius"
   | "dividersX" | "dividersY" | "dividerHeight"
   | "handle" | "handleShape" | "handleFaces" | "handleWidth" | "handleHeight" | "handleTop"
   | "pattern" | "patternSize" | "patternGap" | "patternBottom"

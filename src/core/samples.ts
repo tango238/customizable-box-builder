@@ -1,5 +1,5 @@
 // 形状の検査に使う代表的な箱。テストと scripts/check-bambu.ts が同じものを使う。
-import { type BoxParams, DEFAULT_PARAMS, HANDLE_FACES, HANDLE_SHAPES, WALLS } from "./params";
+import { type BoxParams, BUILD_VOLUMES, DEFAULT_PARAMS, HANDLE_FACES, HANDLE_SHAPES, WALLS } from "./params";
 
 export interface Sample {
   name: string;
@@ -22,6 +22,7 @@ export function box(patch: Patch = {}): BoxParams {
 
 const KINDS = ["square", "circle", "hexagon", "yagasuri"] as const;
 const even = (count: number) => ({ mode: "even", count }) as const;
+const { main, aux } = BUILD_VOLUMES;
 
 export const SAMPLES: Sample[] = [
   { name: "plain", params: box() },
@@ -52,8 +53,10 @@ export const SAMPLES: Sample[] = [
   ...[0, 1, 2, 50].map((radius) => ({ name: `stack-r${radius}`, params: box({ stackable: true, radius }) })),
   { name: "min", params: box({ width: 30, depth: 30, height: 20, radius: 0 }) },
   { name: "min-stack-round", params: box({ width: 30, depth: 30, height: 20, radius: 15, stackable: true, wall: 4 }) },
-  { name: "max", params: box({ width: 256, depth: 256, height: 260 }) },
-  { name: "max-smallest-circles", params: box({ width: 256, depth: 256, height: 260, pattern: { kind: "circle", size: 5, gap: 2, bottom: true } }) },
+  { name: "max", params: box({ width: main.long, depth: main.long, height: main.height }) },
+  { name: "max-smallest-circles", params: box({ width: main.long, depth: main.long, height: main.height, pattern: { kind: "circle", size: 5, gap: 2, bottom: true } }) },
+  { name: "max-aux", params: box({ auxNozzle: true, width: aux.short, depth: aux.long, height: aux.height }) },
+  { name: "max-aux-rotated", params: box({ auxNozzle: true, width: aux.long, depth: aux.short, height: aux.height }) },
   {
     name: "everything",
     params: box({

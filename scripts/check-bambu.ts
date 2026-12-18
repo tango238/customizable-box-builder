@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import Module from "manifold-3d";
 import type { BoxMesh } from "../src/core/api.ts";
 import { checkMesh, parse3mf, parseStl } from "../src/core/meshcheck.ts";
@@ -43,18 +43,13 @@ const samples = SAMPLES.filter((s) => filter.length === 0 || filter.some((f) => 
 const dir = mkdtempSync(join(tmpdir(), "box-bambu-"));
 console.log(`files: ${dir}`);
 
-// 標準設定でプレートに収まらない大きさの箱は、スカートなし、両ノズルとも全面に届く設定で、形だけを確かめる。
-const override = (path: string, name: string, values: object) => {
-  const out = join(dir, name);
-  writeFileSync(out, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), ...values }));
-  return out;
-};
-const FULL_AREA = "0x0,256x0,256x256,0x256";
+// 標準設定で置けない大きさの箱は、画面の警告が勧めるとおりスカートをなしにする。プリンターの設定は変えない。
 const STANDARD = [MACHINE, PROCESS].join(";");
-const FULL_PLATE = [
-  override(MACHINE, "machine-full.json", { extruder_printable_area: [FULL_AREA, FULL_AREA], extruder_printable_height: ["261", "261"] }),
-  override(PROCESS, "process-full.json", { skirt_loops: "0" }),
-].join(";");
+const noSkirt = join(dir, "process-no-skirt.json");
+writeFileSync(noSkirt, JSON.stringify({ ...JSON.parse(readFileSync(PROCESS, "utf8")), skirt_loops: "0" }));
+const NO_SKIRT = [MACHINE, noSkirt].join(";");
+/** プレートの中央。 */
+const PLATE_CENTER = [128, 128] as const;
 
 const wasm = await Module();
 wasm.setup();
@@ -114,12 +109,16 @@ function check(name: string, format: "3mf" | "stl", params: BoxParams, mesh: Box
 
   const out = join(dir, `${name.replace(/\W+/g, "_")}-${format}`);
   mkdirSync(out, { recursive: true });
+  // CLI の自動配置は、主ノズルだけで刷るときも両ノズルが届く範囲に箱を置く。主ノズルだけなら、プレートの中央に置いて自動配置を止める。
+  const sliced = params.auxNozzle ? file : `${out}-centered.${format}`;
+  if (!params.auxNozzle) writeFileSync(sliced, centered(format, bytes, mesh));
+  const arrange = params.auxNozzle ? [] : ["--arrange", "0"];
+  const settings = fitsStandardPlate(params) ? STANDARD : NO_SKIRT;
   const start = performance.now();
-  const settings = fitsStandardPlate(params.width, params.depth) ? STANDARD : FULL_PLATE;
-  run(["--load-settings", settings, "--load-filaments", FILAMENTS[params.material], "--slice", "0", "--debug", "2", "--outputdir", out, "--export-3mf", "o.3mf", file], true);
+  run(["--load-settings", settings, "--load-filaments", FILAMENTS[params.material], ...arrange, "--slice", "0", "--debug", "2", "--outputdir", out, "--export-3mf", "o.3mf", sliced], true);
   row.sliceSeconds = (performance.now() - start) / 1000;
 
-  let result: { return_code: number; error_string: string; sliced_plates?: { warning_message: string; objects: { bbox: { width: number; depth: number; height: number } }[] }[] };
+  let result: { return_code: number; error_string: string; sliced_plates?: { warning_message: string }[] };
   try {
     result = JSON.parse(readFileSync(join(out, "result.json"), "utf8"));
   } catch {
@@ -129,9 +128,6 @@ function check(name: string, format: "3mf" | "stl", params: BoxParams, mesh: Box
   if (result.return_code !== 0) problems.push(`bambu: return_code ${result.return_code}: ${result.error_string}`);
   for (const plate of result.sliced_plates ?? []) {
     if (plate.warning_message) problems.push(`bambu: warning: ${plate.warning_message}`);
-    // result.json の bbox は小さな箱で実物より大きく出ることがある (30 × 30 の箱で 41.15)。高さだけを見て、平面の大きさは G-code で測る。
-    const b = plate.objects[0]?.bbox;
-    if (b && !(Math.abs(b.height - params.height) < 1e-2)) problems.push(`bambu: sliced height ${b.height}`);
   }
   if (result.return_code !== 0) return row;
 
@@ -148,6 +144,9 @@ function check(name: string, format: "3mf" | "stl", params: BoxParams, mesh: Box
   for (const w of slice.matchAll(/<warning [^>]*>/g)) problems.push(`bambu: slice warning ${w[0]}`);
 
   const fullGcode = readFileSync(join(out, "plate_1.gcode"), "utf8");
+  // result.json の objects は自動配置をしないと出ないので、高さも G-code で測る。
+  const slicedHeight = Number(fullGcode.match(/^; max_z_height: ([\d.]+)/m)?.[1]);
+  if (!(Math.abs(slicedHeight - params.height) < 1e-2)) problems.push(`bambu: sliced height ${slicedHeight}`);
   // 外周の線の中心は外形より線幅の半分 (約 0.2 mm) 内側を通る。スライサーは置くときに 90° 回すことがある。
   const printed = outerWallExtent(fullGcode);
   const [lo, hi] = [Math.min(params.width, params.depth), Math.max(params.width, params.depth)];
@@ -162,6 +161,15 @@ function check(name: string, format: "3mf" | "stl", params: BoxParams, mesh: Box
   const filament = Number(gcode.match(/^; total filament volume \[cm\^3\] : ([\d.]+)/m)?.[1]);
   if (filament > 0) row.fillRatio = filament / mesh.volume;
   return row;
+}
+
+/** プレートの中央へ動かした写し。書き出したファイルは、箱の底の中央が原点にある。 */
+function centered(format: "3mf" | "stl", bytes: Uint8Array, mesh: BoxMesh): Uint8Array {
+  const [x, y] = PLATE_CENTER;
+  if (format === "stl") return toStl({ ...mesh, positions: mesh.positions.map((v, i) => v + [x, y, 0][i % 3]) });
+  const files = unzipSync(bytes);
+  const model = strFromU8(files["3D/3dmodel.model"]).replace('<item objectid="2"/>', `<item objectid="2" transform="1 0 0 0 1 0 0 0 1 ${x} ${y} 0"/>`);
+  return zipSync({ ...files, "3D/3dmodel.model": strToU8(model) });
 }
 
 /** G-code の外周 (Outer wall) を押し出す動きの x, y の幅。円弧 (G2 / G3) は膨らみも含める。 */

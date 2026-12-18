@@ -2,9 +2,12 @@ import type { Dispatch, ReactNode } from "react";
 import type { FieldId, Issue } from "../core/api";
 import type { Layout } from "../core/layout";
 import {
+  BUILD_VOLUMES,
+  buildVolume,
   DIVIDER_STEP,
   LIMITS,
   MATERIALS,
+  maxSide,
   RADIUS_STEP,
   WALLS,
   type BoxParams,
@@ -81,15 +84,24 @@ export function Settings({ params: p, layout, issuesFor, dispatch }: Props) {
   const h = p.handle;
   const handleRoom = layout.height - layout.wallBase - LIMITS.handleTop.min;
   const topMax = upTo(handleRoom + LIMITS.handleTop.min - h.height, Infinity, LIMITS.handleTop.min);
+  const volume = buildVolume(p.auxNozzle);
 
   return (
     <div className="settings">
       <Section title="箱">
-        {mm("width", "横幅", p.width, (width) => edit("width", { width }), LIMITS.width.min, LIMITS.width.max)}
-        {mm("depth", "奥行き", p.depth, (depth) => edit("depth", { depth }), LIMITS.depth.min, LIMITS.depth.max)}
-        {mm("height", "高さ", p.height, (height) => edit("height", { height }), LIMITS.height.min, LIMITS.height.max)}
+        {mm("width", "横幅", p.width, (width) => edit("width", { width }), LIMITS.width.min, maxSide(volume, p.depth))}
+        {mm("depth", "奥行き", p.depth, (depth) => edit("depth", { depth }), LIMITS.depth.min, maxSide(volume, p.width))}
+        {mm("height", "高さ", p.height, (height) => edit("height", { height }), LIMITS.height.min, volume.height)}
+        <Check
+          field="auxNozzle"
+          label="補助ノズルを使う(サポート材など)"
+          hint={p.auxNozzle ? `上限が ${BUILD_VOLUMES.aux.short} × ${BUILD_VOLUMES.aux.long} × ${BUILD_VOLUMES.aux.height} mm になります。` : undefined}
+          checked={p.auxNozzle}
+          onChange={(auxNozzle) => edit("auxNozzle", { auxNozzle })}
+          issues={issuesFor("auxNozzle")}
+        />
         <Choice field="wall" label="壁の厚さ" options={WALL_OPTIONS} value={p.wall} onChange={(wall) => edit("wall", { wall })} issues={issuesFor("wall")} />
-        {mm("radius", "角 R", p.radius, (radius) => edit("radius", { radius }), 0, upTo(Math.min(p.width, p.depth) / 2, Infinity, 0, RADIUS_STEP) ?? LIMITS.width.max / 2, {
+        {mm("radius", "角 R", p.radius, (radius) => edit("radius", { radius }), 0, upTo(Math.min(p.width, p.depth) / 2, Infinity, 0, RADIUS_STEP) ?? volume.long / 2, {
           step: RADIUS_STEP,
         })}
         {mm("bottomRadius", "底の角 R", p.bottomRadius, (bottomRadius) => edit("bottomRadius", { bottomRadius }), LIMITS.bottomRadius.min, upTo(layout.maxBottomRadius, Infinity, 0, RADIUS_STEP) ?? LIMITS.bottomRadius.max, {

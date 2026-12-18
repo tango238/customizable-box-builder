@@ -1,7 +1,7 @@
 // 入力の検証。メッセージは理由と、実際の数値での有効範囲を示す。
 import type { FieldId, Issue } from "./api";
 import { cellExtents, deriveLayout, type Layout } from "./layout";
-import { type BoxParams, type DividerLayout, DIVIDER_STEP, LIMITS, NOZZLE_HEIGHT_LIMIT, RADIUS_STEP, STANDARD_PLATE, WALLS } from "./params";
+import { type BoxParams, buildVolume, type DividerLayout, DIVIDER_STEP, LIMITS, maxSide, RADIUS_STEP, WALLS } from "./params";
 import { type Face, handleHasFlatTop, handleOutline, placePattern, SIDE_FACES, type Vec2 } from "./pattern";
 
 const EPS = 1e-9;
@@ -14,28 +14,28 @@ export function validate(params: BoxParams): Issue[] {
   const error = (field: FieldId, message: string | null) => add("error", field, message);
 
   const { width: W, depth: D, height: H, wall: t, radius: R } = params;
-  const widthMsg = checkNumber(W, "幅", LIMITS.width.min, LIMITS.width.max, 1);
-  const depthMsg = checkNumber(D, "奥行き", LIMITS.depth.min, LIMITS.depth.max, 1);
-  const heightMsg = checkNumber(H, "高さ", LIMITS.height.min, LIMITS.height.max, 1);
+  const volume = buildVolume(params.auxNozzle);
+  const side = (value: number, label: string, min: number, other: number) => {
+    const max = maxSide(volume, other);
+    const reason = max < volume.long ? `補助ノズルを使うと、幅と奥行きの短い方は ${volume.short} mm まで` : undefined;
+    return checkNumber(value, label, min, max, 1, reason);
+  };
+  const widthMsg = side(W, "幅", LIMITS.width.min, D);
+  const depthMsg = side(D, "奥行き", LIMITS.depth.min, W);
+  const heightMsg = checkNumber(H, "高さ", LIMITS.height.min, volume.height, 1);
   const wallOk = (WALLS as readonly number[]).includes(t);
   error("width", widthMsg);
   error("depth", depthMsg);
   error("height", heightMsg);
   error("wall", wallOk ? null : `壁の厚さは ${WALLS.join("・")} mm のどれかにしてください`);
-  if (!heightMsg && H > NOZZLE_HEIGHT_LIMIT) {
-    add(
-      "warning",
-      "height",
-      `高さが ${NOZZLE_HEIGHT_LIMIT} mm を超えています。X2D の造形高さはノズルにより 261 mm または 256 mm なので、使うノズルを確認してください`,
-    );
-  }
   if (!/^#[0-9a-fA-F]{6}$/.test(params.color)) error("color", "色は #RRGGBB の形で指定してください");
   if (widthMsg || depthMsg) return issues;
-  if (!fitsStandardPlate(W, D)) {
+  if (!fitsStandardPlate(params)) {
+    const plate = volume.standardPlate;
     add(
       "warning",
       W >= D ? "width" : "depth",
-      `BambuStudio の X2D 標準設定で置けるのは ${STANDARD_PLATE.short} × ${STANDARD_PLATE.long} mm までです。この大きさは、スカートをなしにし、プレート全面に届くノズルを使ってください`,
+      `BambuStudio の X2D 標準設定で置けるのは ${plate.short} × ${plate.long} mm までです。この大きさは、BambuStudio の「その他」にある「スカートのループ数」を 0 にしてください`,
     );
   }
 
@@ -108,8 +108,9 @@ export function validate(params: BoxParams): Issue[] {
   return issues;
 }
 
-export function fitsStandardPlate(width: number, depth: number): boolean {
-  return Math.min(width, depth) <= STANDARD_PLATE.short && Math.max(width, depth) <= STANDARD_PLATE.long;
+export function fitsStandardPlate(p: Pick<BoxParams, "width" | "depth" | "auxNozzle">): boolean {
+  const plate = buildVolume(p.auxNozzle).standardPlate;
+  return Math.min(p.width, p.depth) <= plate.short && Math.max(p.width, p.depth) <= plate.long;
 }
 
 const FACE_NAMES: Record<Face, string> = { left: "左", right: "右", front: "手前", back: "奥", floor: "底" };

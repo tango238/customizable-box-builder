@@ -4,7 +4,7 @@ import Module from "manifold-3d";
 import { expect, test } from "vitest";
 import { deriveLayout } from "./layout";
 import { checkMesh, parse3mf, parseStl } from "./meshcheck";
-import { type BoxParams, DIVIDER_STEP, HANDLE_FACES, HANDLE_SHAPES, LIMITS, MATERIALS, PATTERN_KINDS, RADIUS_STEP, WALLS } from "./params";
+import { type BoxParams, BUILD_VOLUMES, DIVIDER_STEP, HANDLE_FACES, HANDLE_SHAPES, LIMITS, MATERIALS, PATTERN_KINDS, RADIUS_STEP, WALLS } from "./params";
 import { buildBox } from "./solid";
 import { toStl } from "./stl";
 import { to3mf } from "./threemf";
@@ -54,7 +54,8 @@ function generator(random: () => number) {
   };
 
   return (): BoxParams => {
-    const [width, depth, height] = [value(30, 256, 1), value(30, 256, 1), value(20, 260, 1)];
+    const { long, height: top } = BUILD_VOLUMES.main;
+    const [width, depth, height] = [value(LIMITS.width.min, long, 1), value(LIMITS.depth.min, long, 1), value(LIMITS.height.min, top, 1)];
     const wall = pick(WALLS);
     const radius = pick([0, 0.5, 1, wall, wall + 0.5, value(0, Math.min(width, depth) / 2, 0.5), Math.min(width, depth) / 2]);
     // 2 × 角 R − 壁厚では、内側の円弧の段 (cos 60° で寄せ (B + t) / 2) が角 R に重なることがある。
@@ -65,6 +66,7 @@ function generator(random: () => number) {
       width,
       depth,
       height,
+      auxNozzle: false,
       wall,
       radius,
       bottomRadius,

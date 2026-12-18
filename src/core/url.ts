@@ -1,4 +1,5 @@
 // params と URL のクエリ文字列の変換。初期値を後で変えても古いリンクの形が変わらないよう、常に全項目を書く。
+// 例外は補助ノズル (an) で、オンのときだけ書く。オフのリンクは、この設定ができる前と同じ文字列になる。
 import type { DecodedUrl, FieldId, Issue } from "./api";
 import {
   type BoxParams,
@@ -19,6 +20,7 @@ export function encodeParams(p: BoxParams): string {
     ["w", num(p.width)],
     ["d", num(p.depth)],
     ["h", num(p.height)],
+    ...(p.auxNozzle ? [["an", "1"] as [string, string]] : []),
     ["t", num(p.wall)],
     ["r", num(p.radius)],
     ["br", num(p.bottomRadius)],
@@ -97,6 +99,8 @@ export function decodeParams(search: string): DecodedUrl {
     width: number("w", d.width),
     depth: number("d", d.depth),
     height: number("h", d.height),
+    // オフは書かないので、an がなければ初期値によらずオフ。
+    auxNozzle: bool("an", "auxNozzle", "補助ノズル", false),
     wall: number("t", d.wall),
     radius: number("r", d.radius),
     // br のない古いリンクは底が角のまま。初期値を変えても形が変わらないよう、初期値ではなく 0 と読む。
