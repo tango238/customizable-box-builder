@@ -191,6 +191,45 @@ export function Choice<T extends string | number>(p: {
   );
 }
 
+/** 横並びの選択肢を、いくつでも選べるもの。選んだ値は options の順で返す。 */
+export function MultiChoice<T extends string>(p: {
+  field: FieldId;
+  label: string;
+  options: readonly Option<T>[];
+  value: readonly T[];
+  onChange(value: T[]): void;
+  issues: Issue[];
+}) {
+  const id = fieldDomId(p.field);
+  return (
+    <fieldset
+      className="field choice"
+      id={id}
+      aria-labelledby={`${id}-legend`}
+      aria-invalid={hasError(p.issues)}
+      aria-describedby={describedBy(p.issues.length > 0 && issuesId(id))}
+    >
+      <legend id={`${id}-legend`}>{p.label}</legend>
+      <div className="segmented">
+        {p.options.map((o) => (
+          <label key={o.value} className="segment">
+            <input
+              type="checkbox"
+              checked={p.value.includes(o.value)}
+              onChange={(e) => p.onChange(p.options.map((x) => x.value).filter((v) => (v === o.value ? e.target.checked : p.value.includes(v))))}
+            />
+            <span>
+              {o.icon}
+              {o.label}
+            </span>
+          </label>
+        ))}
+      </div>
+      <IssueList id={issuesId(id)} issues={p.issues} />
+    </fieldset>
+  );
+}
+
 export function Check(p: { field: FieldId; label: string; checked: boolean; onChange(checked: boolean): void; issues: Issue[]; hint?: ReactNode }) {
   const id = fieldDomId(p.field);
   return (

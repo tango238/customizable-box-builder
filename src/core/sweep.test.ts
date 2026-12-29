@@ -73,7 +73,7 @@ function generator(random: () => number) {
       dividersX: dividers(width - 2 * wall, wall),
       dividersY: dividers(depth - 2 * wall, wall),
       dividerHeight: null,
-      handle: { enabled: false, shape: pick(HANDLE_SHAPES), faces: pick(HANDLE_FACES), width: 20, height: 10, top: 10 },
+      handle: { enabled: false, shape: pick(HANDLE_SHAPES), faces: HANDLE_FACES.filter(() => random() < 0.5), width: 20, height: 10, top: 10 },
       pattern: {
         kind: random() < 0.25 ? "none" : pick(PATTERN_KINDS),
         size: value(5, 30, 1),
@@ -89,7 +89,8 @@ function generator(random: () => number) {
     if (random() < 0.5) {
       const h = params.handle;
       h.enabled = true;
-      const faceMax = 2 * (h.faces === "leftRight" ? depth / 2 : width / 2) - 2 * Math.max(radius, wall);
+      if (h.faces.length === 0) h.faces = [pick(HANDLE_FACES)];
+      const faceMax = Math.min(...h.faces.map((f) => (f === "left" || f === "right" ? depth : width))) - 2 * Math.max(radius, wall);
       h.width = value(20, Math.min(150, faceMax), 1);
       h.height = value(10, Math.min(60, height - layout.wallBase - 10), 1);
       h.top = value(10, height - layout.wallBase - h.height, 1);

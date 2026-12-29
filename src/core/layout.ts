@@ -3,7 +3,7 @@ import type { LayoutSummary } from "./api";
 import {
   type BoxParams,
   type DividerLayout,
-  type HandleFaces,
+  type HandleFace,
   type HandleShape,
   LIMITS,
   STACK_CLEARANCE,
@@ -18,15 +18,13 @@ export interface Level {
 
 export interface HandleLayout {
   shape: HandleShape;
-  faces: HandleFaces;
+  faces: HandleFace[];
   width: number;
   height: number;
   /** 穴の上端と下端の z。 */
   top: number;
   bottom: number;
-  /** 穴がある面の横の長さ。leftRight なら奥行き。 */
-  faceLength: number;
-  /** 面の中央から穴の横の端までの上限。 */
+  /** 面の中央から穴の横の端までの上限。穴を開ける面のうち最も狭い面で決まる。 */
   maxHalfWidth: number;
 }
 
@@ -198,7 +196,8 @@ function splitAtRadius(profile: Level[], R: number): Level[] {
 
 function handleLayout(params: BoxParams): HandleLayout {
   const { shape, faces, width, height, top } = params.handle;
-  const faceLength = faces === "leftRight" ? params.depth : params.width;
+  // 左・右の面の横の長さは奥行き、手前・奥は幅。面を選んでいなければ、どの面にも入る幅まで。
+  const lengths = (faces.length > 0 ? faces : (["left", "front"] as const)).map((f) => (f === "left" || f === "right" ? params.depth : params.width));
   return {
     shape,
     faces,
@@ -206,8 +205,7 @@ function handleLayout(params: BoxParams): HandleLayout {
     height,
     top: params.height - top,
     bottom: params.height - top - height,
-    faceLength,
-    maxHalfWidth: faceLength / 2 - Math.max(params.radius, params.wall),
+    maxHalfWidth: Math.min(...lengths) / 2 - Math.max(params.radius, params.wall),
   };
 }
 

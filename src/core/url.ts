@@ -5,6 +5,7 @@ import {
   type BoxParams,
   DEFAULT_PARAMS,
   type DividerLayout,
+  type HandleFace,
   HANDLE_FACES,
   HANDLE_SHAPES,
   LIMITS,
@@ -31,7 +32,7 @@ export function encodeParams(p: BoxParams): string {
     ["dh", p.dividerHeight === null ? "auto" : num(p.dividerHeight)],
     ["he", flag(p.handle.enabled)],
     ["hs", p.handle.shape],
-    ["hf", p.handle.faces],
+    ["hf", handleFaces(p.handle.faces)],
     ["hw", num(p.handle.width)],
     ["hh", num(p.handle.height)],
     ["ht", num(p.handle.top)],
@@ -49,6 +50,10 @@ export function encodeParams(p: BoxParams): string {
 const num = (n: number) => (Number.isFinite(n) ? String(n) : "");
 const flag = (b: boolean) => (b ? "1" : "0");
 const dividers = (l: DividerLayout) => (l.mode === "even" ? num(l.count) : l.positions.map(num).join(","));
+
+/** 面を個別に選べるようになる前の値。この 2 組は今も同じ文字列で書き、古いリンクと同じ形を保つ。 */
+const FACE_PAIRS: Record<string, HandleFace[]> = { leftRight: ["left", "right"], frontBack: ["front", "back"] };
+const handleFaces = (faces: HandleFace[]) => Object.keys(FACE_PAIRS).find((k) => FACE_PAIRS[k].join() === faces.join()) ?? faces.join(",");
 
 export function decodeParams(search: string): DecodedUrl {
   const q = new URLSearchParams(search);
@@ -90,6 +95,19 @@ export function decodeParams(search: string): DecodedUrl {
     return { mode, positions: parts.slice(0, MAX_POSITIONS).map(parseNumber) };
   };
 
+  const faces = (fallback: HandleFace[]): HandleFace[] => {
+    const v = q.get("hf");
+    if (v === null) return fallback;
+    if (v === "") return [];
+    const parts = v.split(",");
+    const known = FACE_PAIRS[v] ?? HANDLE_FACES.filter((f) => parts.includes(f));
+    if (!FACE_PAIRS[v] && (known.length !== parts.length || new Set(parts).size !== parts.length)) {
+      issues.push(unreadable("handleFaces", "取手穴の面", v));
+      return fallback;
+    }
+    return [...known];
+  };
+
   const dh = q.get("dh");
   const color = q.get("c");
   const colorOk = color === null || /^#?[0-9a-fA-F]{6}$/.test(color);
@@ -111,7 +129,7 @@ export function decodeParams(search: string): DecodedUrl {
     handle: {
       enabled: bool("he", "handle", "取手穴", d.handle.enabled),
       shape: choice("hs", "handleShape", "取手穴の形", HANDLE_SHAPES, d.handle.shape),
-      faces: choice("hf", "handleFaces", "取手穴の面", HANDLE_FACES, d.handle.faces),
+      faces: faces(d.handle.faces),
       width: number("hw", d.handle.width),
       height: number("hh", d.handle.height),
       top: number("ht", d.handle.top),

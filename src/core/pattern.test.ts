@@ -60,12 +60,12 @@ const rect = (u0: number, u1: number, v0: number, v1: number): Poly => [
 
 const CASES: [string, BoxParams][] = PATTERN_KINDS.filter((k) => k !== "none").flatMap((kind) => [
   [`${kind}, handle and dividers`, box({ pattern: { kind, size: 7, gap: 2, bottom: true }, handle: { enabled: true, shape: "oval", width: 50, height: 20 }, dividersX: { mode: "custom", positions: [30.5] }, dividersY: { mode: "even", count: 1 }, dividerHeight: 50 })],
-  [`${kind}, stackable round box, thick wall`, box({ stackable: true, wall: 4, radius: 30, pattern: { kind, size: 6, gap: 3, bottom: true }, handle: { enabled: true, faces: "frontBack", shape: "half" }, dividersY: { mode: "even", count: 2 } })],
+  [`${kind}, stackable round box, thick wall`, box({ stackable: true, wall: 4, radius: 30, pattern: { kind, size: 6, gap: 3, bottom: true }, handle: { enabled: true, faces: ["front", "back"], shape: "half" }, dividersY: { mode: "even", count: 2 } })],
   [`${kind}, bottom radius over the wall`, box({ bottomRadius: 14, pattern: { kind, size: 6, gap: 2, bottom: true }, dividersX: { mode: "even", count: 1 } })],
   [`${kind}, bottom radius within the wall`, box({ wall: 4, bottomRadius: 3, pattern: { kind, size: 6, gap: 2, bottom: true } })],
   ...(["arch", "trapezoid", "hexagon"] as const).map((shape): [string, BoxParams] => [
     `${kind}, ${shape} handle`,
-    box({ pattern: { kind, size: 6, gap: 2, bottom: true }, handle: { enabled: true, faces: "frontBack", shape, width: 70, height: 30, top: 12 }, dividersX: { mode: "even", count: 1 } }),
+    box({ pattern: { kind, size: 6, gap: 2, bottom: true }, handle: { enabled: true, faces: ["front", "back"], shape, width: 70, height: 30, top: 12 }, dividersX: { mode: "even", count: 1 } }),
   ]),
 ]);
 
@@ -88,7 +88,7 @@ describe("pattern placement", () => {
       const junctions = (alongX ? layout.dividerPositionsX.map((p) => -W / 2 + t + p) : layout.dividerPositionsY.map((p) => -D / 2 + t + p)).map((x) =>
         sign > 0 ? rect(x, x + t, -100, layout.dividerTop) : rect(-x - t, -x, -100, layout.dividerTop),
       );
-      const hasHandle = handle && (params.handle.faces === "leftRight") !== alongX;
+      const hasHandle = handle && params.handle.faces.includes(face);
       for (const hole of holes[face]!) {
         total++;
         for (const [u, v] of hole) {
@@ -233,8 +233,20 @@ describe("pattern placement", () => {
     expect(closest(front)).toBeGreaterThanOrEqual(params.pattern.gap - 1e-9);
   });
 
+  test("a face without the handle is laid out on its own, as if the box had no handle", () => {
+    const pattern = { kind: "hexagon", size: 8, gap: 3 } as const;
+    const withHandle = placed(box({ pattern, handle: { enabled: true, faces: ["left", "right"] } }));
+    const without = placed(box({ pattern }));
+    const oneSide = placed(box({ pattern, handle: { enabled: true, faces: ["left"] } }));
+    expect(withHandle.left).not.toEqual(without.left);
+    expect(oneSide.left).toEqual(withHandle.left);
+    expect(oneSide.right).toEqual(without.right);
+    expect(oneSide.front).toEqual(without.front);
+  });
+
   test("left/right and front/back faces mirror each other", () => {
-    for (const { params } of SAMPLES.filter((s) => s.params.pattern.kind !== "none")) {
+    const pairs = (faces: readonly string[]) => faces.includes("left") === faces.includes("right") && faces.includes("front") === faces.includes("back");
+    for (const { params } of SAMPLES.filter((s) => s.params.pattern.kind !== "none" && pairs(s.params.handle.faces))) {
       const p = placed(params);
       for (const [a, b] of [
         ["right", "left"],

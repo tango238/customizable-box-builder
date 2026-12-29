@@ -3,14 +3,14 @@
 export const PATTERN_KINDS = ["none", "square", "circle", "hexagon", "yagasuri"] as const;
 /** 並びは URL の値と画面の順。古い URL を読めるよう、足すときは末尾に足す。 */
 export const HANDLE_SHAPES = ["roundedRect", "oval", "half", "arch", "trapezoid", "hexagon"] as const;
-/** leftRight = 左右の面 (x = ±width/2)、frontBack = 前後の面 (y = ±depth/2)。 */
-export const HANDLE_FACES = ["leftRight", "frontBack"] as const;
+/** 取手穴を開けられる面。left / right は x = ∓width/2、front (手前) / back (奥) は y = ∓depth/2。 */
+export const HANDLE_FACES = ["left", "right", "front", "back"] as const;
 export const WALLS = [2, 3, 4] as const;
 export const MATERIALS = ["PLA", "PETG", "TPU"] as const;
 
 export type PatternKind = (typeof PATTERN_KINDS)[number];
 export type HandleShape = (typeof HANDLE_SHAPES)[number];
-export type HandleFaces = (typeof HANDLE_FACES)[number];
+export type HandleFace = (typeof HANDLE_FACES)[number];
 export type Material = (typeof MATERIALS)[number];
 
 /**
@@ -41,7 +41,8 @@ export interface BoxParams {
   handle: {
     enabled: boolean;
     shape: HandleShape;
-    faces: HandleFaces;
+    /** 穴を開ける面。HANDLE_FACES の順で、重複なし。どの面も同じ形と大きさ。 */
+    faces: HandleFace[];
     width: number;
     height: number;
     /** 箱の上端から穴の上端まで。 */
@@ -71,7 +72,7 @@ export const DEFAULT_PARAMS: BoxParams = {
   dividersX: { mode: "even", count: 0 },
   dividersY: { mode: "even", count: 0 },
   dividerHeight: null,
-  handle: { enabled: false, shape: "roundedRect", faces: "leftRight", width: 80, height: 25, top: 15 },
+  handle: { enabled: false, shape: "roundedRect", faces: ["left", "right"], width: 80, height: 25, top: 15 },
   pattern: { kind: "none", size: 10, gap: 3, bottom: false },
   stackable: false,
   color: "#F2F2F0",

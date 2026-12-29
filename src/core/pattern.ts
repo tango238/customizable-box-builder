@@ -291,10 +291,14 @@ export function placePattern(layout: Layout, pattern: BoxParams["pattern"]): Par
       ["right", "left"],
       ["front", "back"],
     ] as const) {
-      const holes = placeBest(sideLayouts(layout, face, m), lat, m);
+      const faces = layout.handle?.faces ?? [];
+      const place = (withHandle: boolean) => placeBest(sideLayouts(layout, face, m, withHandle), lat, m);
+      const holes = place(faces.includes(face));
+      // 取手穴が片方の面にしかなければ、向かいの面は別に並べる。
+      const across = faces.includes(opposite) === faces.includes(face) ? holes : place(faces.includes(opposite));
       out[face] = { motifs: lat.motifs, holes };
       // 向かいの面の範囲は、この面の範囲を u について反転したもの。どの形も左右対称なので中心だけ反転すれば鏡像になる。
-      out[opposite] = { motifs: lat.motifs, holes: holes.map(({ at: [u, v], motif }) => ({ at: [-u, v], motif })) };
+      out[opposite] = { motifs: lat.motifs, holes: across.map(({ at: [u, v], motif }) => ({ at: [-u, v], motif })) };
     }
   }
   if (bottom) {
@@ -308,13 +312,12 @@ export function placePattern(layout: Layout, pattern: BoxParams["pattern"]): Par
  * 側面の置き方の候補。面全体で 1 つの格子と、仕切り板の接合部で区切った区画ごとの格子。
  * 区画は接合部から m 離すので、隣の区画の穴とは低い仕切り板の上でも t + 2m 以上離れる。
  */
-function sideLayouts(L: Layout, face: "right" | "front", m: number): Region[][] {
+function sideLayouts(L: Layout, face: "right" | "front", m: number, withHandle: boolean): Region[][] {
   const alongX = face === "front";
   const half = (alongX ? L.width : L.depth) / 2 - Math.max(L.radius, L.wall + m);
   // front は u = x、right は u = y。
   const joints = (alongX ? L.dividerXAt : L.dividerYAt).map((p): [number, number] => [p, p + L.wall]);
-  const h = L.handle;
-  const handle = h && (h.faces === "leftRight") === !alongX ? [handleOutline(h)] : [];
+  const handle = L.handle && withHandle ? [handleOutline(L.handle)] : [];
   const [minV, maxV] = [L.wallBase + m, L.height - m];
   // 接合部は仕切り板の上端まで。それより上には板がない。
   const whole: Region = {

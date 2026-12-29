@@ -1,5 +1,5 @@
 // 形状の検査に使う代表的な箱。テストと scripts/check-bambu.ts が同じものを使う。
-import { type BoxParams, BUILD_VOLUMES, DEFAULT_PARAMS, HANDLE_FACES, HANDLE_SHAPES, WALLS } from "./params";
+import { type BoxParams, BUILD_VOLUMES, DEFAULT_PARAMS, type HandleFace, HANDLE_SHAPES, WALLS } from "./params";
 
 export interface Sample {
   name: string;
@@ -23,6 +23,7 @@ export function box(patch: Patch = {}): BoxParams {
 const KINDS = ["square", "circle", "hexagon", "yagasuri"] as const;
 const even = (count: number) => ({ mode: "even", count }) as const;
 const { main, aux } = BUILD_VOLUMES;
+const FACE_PAIRS: Record<string, HandleFace[]> = { leftRight: ["left", "right"], frontBack: ["front", "back"] };
 
 export const SAMPLES: Sample[] = [
   { name: "plain", params: box() },
@@ -38,8 +39,12 @@ export const SAMPLES: Sample[] = [
   { name: "dividers-10x10-large", params: box({ width: 256, depth: 256, height: 100, dividersX: even(10), dividersY: even(10) }) },
   { name: "dividers-lowered", params: box({ dividersX: even(2), dividersY: even(1), dividerHeight: 30 }) },
   ...HANDLE_SHAPES.flatMap((shape) =>
-    HANDLE_FACES.map((faces) => ({ name: `handle-${shape}-${faces}`, params: box({ handle: { enabled: true, shape, faces } }) })),
+    Object.entries(FACE_PAIRS).map(([pair, faces]) => ({ name: `handle-${shape}-${pair}`, params: box({ handle: { enabled: true, shape, faces } }) })),
   ),
+  ...(["left", "right", "front", "back"] as const).map((face) => ({ name: `handle-only-${face}`, params: box({ handle: { enabled: true, faces: [face] } }) })),
+  { name: "handle-all-faces", params: box({ handle: { enabled: true, faces: ["left", "right", "front", "back"] } }) },
+  // 柄は、取手穴のある面とない面で別に並ぶ。
+  ...KINDS.map((kind) => ({ name: `handle-one-side-pattern-${kind}`, params: box({ pattern: { kind }, handle: { enabled: true, faces: ["left", "back"] }, dividersX: even(1) }) })),
   { name: "handle-divider-crossing", params: box({ handle: { enabled: true }, dividersY: even(1) }) },
   // 板 (y = -36〜-34) が、穴の端の斜めの辺や弧の後ろを通る。
   ...(["arch", "trapezoid", "hexagon"] as const).map((shape) => ({
@@ -66,7 +71,7 @@ export const SAMPLES: Sample[] = [
       dividersX: even(2),
       dividersY: { mode: "custom", positions: [25.5] },
       dividerHeight: 40,
-      handle: { enabled: true, shape: "oval", faces: "frontBack", width: 60, height: 20, top: 12 },
+      handle: { enabled: true, shape: "oval", faces: ["front", "back"], width: 60, height: 20, top: 12 },
       pattern: { kind: "hexagon", size: 8, gap: 3, bottom: true },
     }),
   },
@@ -89,7 +94,7 @@ export const SAMPLES: Sample[] = [
       radius: 12,
       bottomRadius: 12,
       dividersX: even(2),
-      handle: { enabled: true, faces: "frontBack", width: 60, top: 43 },
+      handle: { enabled: true, faces: ["front", "back"], width: 60, top: 43 },
       pattern: { kind: "hexagon", size: 8, gap: 3, bottom: true },
     }),
   },
