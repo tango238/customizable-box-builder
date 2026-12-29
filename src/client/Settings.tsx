@@ -11,11 +11,11 @@ import {
   RADIUS_STEP,
   WALLS,
   type BoxParams,
-  type HandleFaces,
+  type HandleFace,
   type HandleShape,
   type PatternKind,
 } from "../core/params";
-import { Check, Choice, fieldDomId, formatNumber, IssueList, NumberField, NumberInput, type Option } from "./fields";
+import { Check, Choice, fieldDomId, formatNumber, IssueList, MultiChoice, NumberField, NumberInput, type Option } from "./fields";
 import { HANDLE_ICONS, PATTERN_ICONS } from "./icons";
 import { dividerField, dividerPositions, type Action, type Axis, type ParamsPatch } from "./state";
 
@@ -43,9 +43,11 @@ const HANDLE_SHAPES: Option<HandleShape>[] = [
   { value: "hexagon", label: "六角形", icon: HANDLE_ICONS.hexagon },
 ];
 
-const HANDLE_FACES: Option<HandleFaces>[] = [
-  { value: "leftRight", label: "左右の面" },
-  { value: "frontBack", label: "前後の面" },
+const HANDLE_FACES: Option<HandleFace>[] = [
+  { value: "left", label: "左" },
+  { value: "right", label: "右" },
+  { value: "front", label: "手前" },
+  { value: "back", label: "奥" },
 ];
 
 const WALL_OPTIONS: Option<number>[] = WALLS.map((w) => ({ value: w, label: `${w} mm` }));
@@ -122,7 +124,7 @@ export function Settings({ params: p, layout, issuesFor, dispatch }: Props) {
         {(h.enabled || hasIssues(["handleShape", "handleFaces", "handleWidth", "handleHeight", "handleTop"])) && (
           <>
             <Choice field="handleShape" label="形" options={HANDLE_SHAPES} value={h.shape} onChange={(shape) => edit("handleShape", { handle: { shape } })} issues={issuesFor("handleShape")} />
-            <Choice field="handleFaces" label="開ける面" options={HANDLE_FACES} value={h.faces} onChange={(faces) => edit("handleFaces", { handle: { faces } })} issues={issuesFor("handleFaces")} />
+            <MultiChoice field="handleFaces" label="開ける面(いくつでも)" options={HANDLE_FACES} value={h.faces} onChange={(faces) => edit("handleFaces", { handle: { faces } })} issues={issuesFor("handleFaces")} />
             {mm("handleWidth", "幅", h.width, (width) => edit("handleWidth", { handle: { width } }), LIMITS.handleWidth.min, upTo(2 * (layout.handle?.maxHalfWidth ?? NaN), LIMITS.handleWidth.max, LIMITS.handleWidth.min) ?? LIMITS.handleWidth.max)}
             {mm("handleHeight", "高さ", h.height, (height) => edit("handleHeight", { handle: { height } }), LIMITS.handleHeight.min, upTo(handleRoom, LIMITS.handleHeight.max, LIMITS.handleHeight.min) ?? LIMITS.handleHeight.max)}
             {mm("handleTop", "箱の上端から穴まで", h.top, (top) => edit("handleTop", { handle: { top } }), LIMITS.handleTop.min, topMax, { sliderMax: topMax ?? 60 })}

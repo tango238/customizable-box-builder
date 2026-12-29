@@ -124,3 +124,34 @@ describe("底の角 R", () => {
     expect(params().bottomRadius).toBe(6);
   });
 });
+
+describe("取手穴を開ける面", () => {
+  const face = (label: string) => screen.getByRole("checkbox", { name: label }) as HTMLInputElement;
+  const on = () => ["左", "右", "手前", "奥"].filter((l) => face(l).checked);
+
+  it("左・右・手前・奥を 1 面ずつ選べる。初期値は左と右", () => {
+    const { params } = show({ handle: { ...DEFAULT_PARAMS.handle, enabled: true } });
+    expect(on()).toEqual(["左", "右"]);
+
+    fireEvent.click(face("右"));
+    expect(params().handle.faces).toEqual(["left"]);
+    fireEvent.click(face("奥"));
+    fireEvent.click(face("手前"));
+    expect(params().handle.faces).toEqual(["left", "front", "back"]);
+    expect(on()).toEqual(["左", "手前", "奥"]);
+  });
+
+  it("幅の上限は、選んだ面のうち狭い方で決まる", () => {
+    show({ handle: { ...DEFAULT_PARAMS.handle, enabled: true, faces: ["front"] } });
+    expect(slider("幅").max).toBe("134");
+    fireEvent.click(face("左"));
+    expect(slider("幅").max).toBe("84");
+  });
+
+  it("どの面も外すと、エラーで知らせる", () => {
+    show({ handle: { ...DEFAULT_PARAMS.handle, enabled: true, faces: ["left"] } });
+    fireEvent.click(face("左"));
+    expect(on()).toEqual([]);
+    expect(screen.getByText(/取手穴を開ける面を 1 つ以上選んでください/)).toBeTruthy();
+  });
+});

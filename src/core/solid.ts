@@ -41,8 +41,7 @@ export function buildBox(wasm: ManifoldToplevel, params: BoxParams): BoxMesh {
     const cutters: Manifold[] = [];
     const h = L.handle;
     if (h) {
-      const faces: Face[] = h.faces === "leftRight" ? ["left", "right"] : ["front", "back"];
-      for (const face of faces) cutters.push(own(prism(wasm, L, face, [handleOutline(h)])));
+      for (const face of h.faces) cutters.push(own(prism(wasm, L, face, [handleOutline(h)])));
     }
     const placed = placePattern(L, params.pattern);
     for (const [face, p] of Object.entries(placed) as [Face, FacePattern][]) {

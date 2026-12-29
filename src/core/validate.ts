@@ -82,14 +82,15 @@ export function validate(params: BoxParams): Issue[] {
   if (issues.some((i) => i.severity === "error")) return issues;
   const h = layout.handle;
   if (h) {
-    const blocking = handleBlockers(layout);
-    if (blocking.length > 0) {
-      const other = h.faces === "leftRight" ? "前後" : "左右";
-      add(
-        "warning",
-        "handle",
-        `取手穴の奥に仕切り板が見えます。取手穴を${other}の面に移すか、仕切り板の位置か高さを変えてください`,
-      );
+    // 左・右の面の後ろには横方向の板、手前・奥の面の後ろには縦方向の板が通る。
+    const pairs = [
+      { faces: ["left", "right"], at: layout.dividerYAt, other: "手前・奥" },
+      { faces: ["front", "back"], at: layout.dividerXAt, other: "左・右" },
+    ] as const;
+    const blocked = pairs.filter((p) => p.faces.some((f) => h.faces.includes(f)) && handleBlockers(layout, p.at).length > 0);
+    if (blocked.length > 0) {
+      const move = blocked.length === 1 ? `取手穴を${blocked[0].other}の面に移すか、` : "";
+      add("warning", "handle", `取手穴の後ろに仕切り板が見えます。${move}仕切り板の位置か高さを変えてください`);
     }
     if (handleHasFlatTop(h)) add("note", "handleShape", "取手穴の上辺が水平なので、印刷で上辺が少したわむことがあります");
   }
@@ -198,13 +199,14 @@ function dividerBasics(layout: DividerLayout, inner: number, t: number, label: s
 function checkHandle(params: BoxParams, layout: Layout, error: ErrorFn) {
   const { width, height, top } = params.handle;
   const h = layout.handle!;
+  if (h.faces.length === 0) error("handleFaces", "取手穴を開ける面を 1 つ以上選んでください");
   const H = layout.height;
   const faceMax = 2 * h.maxHalfWidth;
   const sideReason = layout.radius >= layout.wall ? "角 R にかからない範囲" : "壁にかからない範囲";
   if (faceMax < LIMITS.handleWidth.min) {
     error(
       "handleWidth",
-      `この面は平らな部分が ${fmtDown(faceMax)} mm しかなく、取手穴が入りません。角 R を小さくするか、取手穴の面を変えてください`,
+      `選んだ面は平らな部分が ${fmtDown(faceMax)} mm しかなく、取手穴が入りません。角 R を小さくするか、取手穴の面を変えてください`,
     );
   } else {
     const max = Math.min(LIMITS.handleWidth.max, faceMax);
@@ -235,11 +237,10 @@ function checkHandle(params: BoxParams, layout: Layout, error: ErrorFn) {
   error("handleTop", checkNumber(top, "取手穴の位置(上端から)", LIMITS.handleTop.min, H - base - height, 1, baseReason));
 }
 
-/** 取手穴の後ろに見える仕切り板の手前側の面の座標。 */
-function handleBlockers(layout: Layout): number[] {
+/** 取手穴の後ろに見える仕切り板の手前側の面の座標。at は穴のある面に突き当たる板。 */
+function handleBlockers(layout: Layout, at: readonly number[]): number[] {
   const h = layout.handle!;
   const outline = handleOutline(h);
-  const at = h.faces === "leftRight" ? layout.dividerYAt : layout.dividerXAt;
   return at.filter((p) => {
     // 穴は u = 0 を中心に左右対称なので、面の向きによらず座標をそのまま u として測れる。
     const a = Math.max(p, -h.width / 2);

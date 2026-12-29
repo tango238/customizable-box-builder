@@ -41,7 +41,7 @@ describe("URL", () => {
         dividersX: { mode: "custom", positions: [10, 40.5, 100.2] },
         dividersY: { mode: "even", count: 7 },
         dividerHeight: 33.3,
-        handle: { enabled: true, shape: "half", faces: "frontBack", width: 61, height: 22, top: 11 },
+        handle: { enabled: true, shape: "half", faces: ["front", "back"], width: 61, height: 22, top: 11 },
         pattern: { kind: "yagasuri", size: 7, gap: 4, bottom: true },
         stackable: true,
         color: "#a1B2c3",
@@ -76,8 +76,25 @@ describe("URL", () => {
   });
 
   test.each([
+    ["leftRight", ["left", "right"], "leftRight"],
+    ["frontBack", ["front", "back"], "frontBack"],
+    ["left", ["left"], "left"],
+    ["back,left", ["left", "back"], "left,back"],
+    ["left,right,front,back", ["left", "right", "front", "back"], "left,right,front,back"],
+    ["", [], ""],
+  ] as const)("handle faces hf=%s read as %j and are written as hf=%s", (raw, faces, written) => {
+    const { params, issues } = decodeParams(`hf=${raw}`);
+    expect(issues).toEqual([]);
+    expect(params.handle.faces).toEqual(faces);
+    expect(new URLSearchParams(encodeParams(params)).get("hf")).toBe(written);
+    expect(encodeParams(params)).toContain(`&hf=${written}&`);
+  });
+
+  test.each([
     ["hs=star", "handleShape"],
     ["hf=top", "handleFaces"],
+    ["hf=left,top", "handleFaces"],
+    ["hf=left,left", "handleFaces"],
     ["pk=stripes", "pattern"],
     ["m=ABS", "material"],
     ["he=yes", "handle"],

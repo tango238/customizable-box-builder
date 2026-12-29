@@ -76,9 +76,12 @@ const RULES: Rule[] = [
   { name: "divider height not a number", field: "dividerHeight", severity: "error", says: ["数値"], bad: { dividersY: even(1), dividerHeight: NaN }, good: { dividersY: even(1), dividerHeight: null } },
   // 左右の面は奥行き 100。100 - 2·max(R 8, t 2) = 84。
   { name: "handle over the corner R", field: "handleWidth", severity: "error", says: ["20〜84 mm", "角 R にかからない"], bad: { handle: handle({ width: 85 }) }, good: { handle: handle({ width: 84 }) } },
-  { name: "handle wider than the front face allows", field: "handleWidth", severity: "error", says: ["20〜134 mm"], bad: { handle: handle({ faces: "frontBack", width: 135 }) }, good: { handle: handle({ faces: "frontBack", width: 134 }) } },
+  { name: "handle wider than the front face allows", field: "handleWidth", severity: "error", says: ["20〜134 mm"], bad: { handle: handle({ faces: ["front", "back"], width: 135 }) }, good: { handle: handle({ faces: ["front", "back"], width: 134 }) } },
   { name: "handle into the wall when R < t", field: "handleWidth", severity: "error", says: ["20〜94 mm", "壁にかからない"], bad: { radius: 1, wall: 3, handle: handle({ width: 95 }) }, good: { radius: 1, wall: 3, handle: handle({ width: 94 }) } },
-  { name: "handle above 150", field: "handleWidth", severity: "error", says: ["20〜150 mm"], bad: { width: 256, handle: handle({ faces: "frontBack", width: 151 }) }, good: { width: 256, handle: handle({ faces: "frontBack", width: 150 }) } },
+  // 左 (奥行き 100) と手前 (幅 150) の両方に開けると、狭い方の面で決まる。
+  { name: "handle wider than the narrowest chosen face", field: "handleWidth", severity: "error", says: ["20〜84 mm"], bad: { handle: handle({ faces: ["left", "front"], width: 85 }) }, good: { handle: handle({ faces: ["front"], width: 85 }) } },
+  { name: "no face chosen for the handle", field: "handleFaces", severity: "error", says: ["1 つ以上"], bad: { handle: handle({ faces: [] }) }, good: { handle: handle({ faces: ["back"] }) } },
+  { name: "handle above 150", field: "handleWidth", severity: "error", says: ["20〜150 mm"], bad: { width: 256, handle: handle({ faces: ["front", "back"], width: 151 }) }, good: { width: 256, handle: handle({ faces: ["front", "back"], width: 150 }) } },
   { name: "handle below 20", field: "handleWidth", severity: "error", says: ["20〜84 mm"], bad: { handle: handle({ width: 19 }) }, good: { handle: handle({ width: 20 }) } },
   { name: "no flat part for a handle", field: "handleWidth", severity: "error", says: ["入りません", "0 mm"], bad: { depth: 30, radius: 15, handle: handle({ width: 20 }) }, good: { depth: 30, radius: 5, handle: handle({ width: 20 }) } },
   { name: "handle taller than 60", field: "handleHeight", severity: "error", says: ["10〜60 mm"], bad: { handle: handle({ height: 61, top: 10 }) }, good: { handle: handle({ height: 60, top: 10 }) } },
@@ -104,8 +107,10 @@ const RULES: Rule[] = [
   { name: "aux nozzle: short side over the standard plate", field: "width", severity: "warning", says: ["228 × 249 mm"], bad: { ...aux, width: 229, depth: 229 }, good: { ...aux, width: 249, depth: 228 } },
   { name: "aux nozzle: long side over the standard plate", field: "depth", severity: "warning", says: ["228 × 249 mm", "スカートのループ数"], bad: { ...aux, width: 100, depth: 250 }, good: { ...aux, width: 100, depth: 249 } },
   { name: "colour not #RRGGBB", field: "color", severity: "error", says: ["#RRGGBB"], bad: { color: "#12345" }, good: { color: "#12345a" } },
-  { name: "divider behind the handle", field: "handle", severity: "warning", says: ["仕切り板が見えます", "前後の面"], bad: { handle: handle({}), dividersY: even(1) }, good: { handle: handle({}) } },
+  { name: "divider behind the handle", field: "handle", severity: "warning", says: ["仕切り板が見えます", "手前・奥の面"], bad: { handle: handle({}), dividersY: even(1) }, good: { handle: handle({}) } },
   // 穴の底は z = 80 - 15 - 25 = 40。板の上端がそこまでなら見えない。
+  { name: "divider behind a handle on one face only", field: "handle", severity: "warning", says: ["仕切り板が見えます", "手前・奥の面"], bad: { handle: handle({ faces: ["right"] }), dividersY: even(1) }, good: { handle: handle({ faces: ["back"] }), dividersY: even(1) } },
+  { name: "dividers behind handles on both pairs of faces", field: "handle", severity: "warning", says: ["仕切り板が見えます。仕切り板の位置か高さ"], bad: { handle: handle({ faces: ["left", "front"] }), dividersX: even(1), dividersY: even(1) }, good: { handle: handle({ faces: ["left", "front"] }) } },
   { name: "lowered divider just above the hole bottom", field: "handle", severity: "warning", says: ["仕切り板が見えます"], bad: { handle: handle({}), dividersY: even(1), dividerHeight: 38.1 }, good: { handle: handle({}), dividersY: even(1), dividerHeight: 38 } },
   // 取手穴の縁 y = -30 に板の面が重なる。穴の内側に板があれば見え、外側なら見えない。
   { name: "divider face flush with the hole edge", field: "handle", severity: "warning", says: ["仕切り板が見えます"], bad: { handle: handle({ width: 60 }), dividersY: custom(18) }, good: { handle: handle({ width: 60 }), dividersY: custom(16) } },
@@ -148,7 +153,7 @@ describe("validate", () => {
       const notes = validate(box({ handle: handle({ shape }) })).filter((i) => i.severity === "note");
       expect(notes.map((i) => i.field)).toEqual(["handleShape"]);
     }
-    expect(validate(box({ handle: handle({ shape: "arch", faces: "frontBack", width: 150, height: 10 }), width: 240 }))).toEqual([]);
+    expect(validate(box({ handle: handle({ shape: "arch", faces: ["front", "back"], width: 150, height: 10 }), width: 240 }))).toEqual([]);
   });
 
   test("a disabled handle is not checked", () => {
